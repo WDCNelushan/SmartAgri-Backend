@@ -3,6 +3,7 @@ import bodyParser from 'body-parser';
 import mongoose from 'mongoose';
 import jwt from 'jsonwebtoken';
 import dotenv from 'dotenv';
+import cropRouter from './routes/cropRouter.js';
 dotenv.config();
 
 const app = express();
@@ -17,6 +18,7 @@ connection.once("open",()=>{
 })
 
 app.use(bodyParser.json());
+app.use("/api/crops", cropRouter);
 
 app.listen(5000,
     ()=>{
