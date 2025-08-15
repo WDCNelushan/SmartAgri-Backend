@@ -38,6 +38,16 @@ const reviewSchema = new mongoose.Schema({
 
 })
 
+// Auto-populate reviewer details whenever a review is queried
+reviewSchema.pre(/^find/, function(next) {
+    this.populate({
+        path: 'reviewer',
+        select: 'firstName lastName' // only fetch neccessary fields
+    });
+    next();
+});
+
+
 const Review = mongoose.model("reviews", reviewSchema);
 
 export default Review;
