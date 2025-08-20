@@ -1,5 +1,8 @@
 import User from "../models/users.js";
 import bcrypt from 'bcrypt';
+import jwt from 'jsonwebtoken';
+import dotenv from 'dotenv';
+dotenv.config();
 
 //Register a new user(Farmer,Buyer,Driver)
 export async function CreateUser(req,res){
@@ -140,5 +143,70 @@ export async function CreateUser(req,res){
             message: "User registration failed",
             error: error.message
         });
+    }
+}
+
+//Login User
+export async function LoginUser(req,res){
+
+    try{
+        const {email,password} = req.body;
+
+        if(!email){
+            return res.status(400).json({
+                success: false,
+                message: "Email is required"
+            });
+        }
+
+        if(!password){
+            return res.status(400).json({
+                success: false,
+                message: "Password is required"
+            });
+        }
+
+        const user = await User.findOne({email});
+        if(!user){
+            return res.status(400).json({
+                success: false,
+                message: "User not found"
+            });
+        }
+
+        const isPasswordCorrect = await bcrypt.compare(password,user.password);
+        if(!isPasswordCorrect){
+            return res.status(400).json({
+                success: false,
+                message: "Invalid Password"
+            });
+        }
+
+        if(user.isBlocked){
+            return res.status(400).json({
+                success: false,
+                message: "Account is blocked"
+            });
+        }
+
+        const token = jwt.sign({
+            id: user._id,
+            email: user.email,
+            role: user.role
+        }, process.env.SECRET)
+
+        res.status(200).json({
+            success: true,
+            message: "User Logged In",
+            token: token
+        });
+    }catch (error){
+
+        res.status(500).json({
+            success: false,
+            message: "Login failed",
+            error: error.message
+        });
+
     }
 }

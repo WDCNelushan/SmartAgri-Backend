@@ -18,6 +18,22 @@ connection.once("open",()=>{
     console.log("Database connected")
 })
 
+app.use((req,res,next)=>{
+
+    const token = req.header("Authorization")?.replace("Bearer ","")
+
+    if(token != null){
+        jwt.verify(token, process.env.SECRET,
+            (error,decoded)=>{
+            if(!error){
+                console.log(decoded)
+                req.user = decoded
+            }
+        })
+    }
+    next();
+})
+
 app.use(bodyParser.json());
 app.use("/api/crops", cropRouter);
 app.use("/api/users",UserRouter)
