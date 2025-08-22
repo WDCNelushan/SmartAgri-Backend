@@ -4,7 +4,8 @@ const gov_contentSchema = new mongoose.Schema({
 
   title :{ 
     type: String, 
-    required: true 
+    required: true,
+    unique: true 
   },
 
   type :{ 
@@ -26,7 +27,7 @@ const gov_contentSchema = new mongoose.Schema({
      type: String 
   },
 
-  author :{ 
+  role :{ 
     type: String, 
     required: true 
   },

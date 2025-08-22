@@ -19,12 +19,14 @@ const tipSchema = new mongoose.Schema({
 },
 
   image: {
-    type: String 
+    type: String, 
+    require: true
 },
 
-  author: {
+  role: {
     type: String, 
-    required: true 
+    enum: ['agriofficer', 'admin'],
+    default: 'agriofficer'
 },
 
   publish_date: { 
