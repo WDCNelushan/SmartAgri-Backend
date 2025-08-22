@@ -6,6 +6,7 @@ import dotenv from 'dotenv';
 import cropRouter from './routes/cropRouter.js';
 import reviewRouter from './routes/reviewRouter.js';
 import faqRouter from './routes/faqRouter.js';
+import ticketRouter from "./ticketRouter.js";
 dotenv.config();
 
 const app = express();
@@ -22,7 +23,8 @@ connection.once("open",()=>{
 app.use(bodyParser.json());
 app.use("/api/crops", cropRouter);
 app.use("/api/reviews", reviewRouter);
-app.use("/faq", faqRouter);
+app.use("/api/faqs", faqRouter);
+app.use("/api/tickets", ticketRouter);
 
 app.listen(5000,
     ()=>{
