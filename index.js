@@ -4,6 +4,8 @@ import mongoose from 'mongoose';
 import jwt from 'jsonwebtoken';
 import dotenv from 'dotenv';
 import cropRouter from './routes/cropRouter.js';
+import reviewRouter from './routes/reviewRouter.js';
+import faqRouter from './routes/faqRouter.js';
 dotenv.config();
 
 const app = express();
@@ -19,6 +21,8 @@ connection.once("open",()=>{
 
 app.use(bodyParser.json());
 app.use("/api/crops", cropRouter);
+app.use("/api/reviews", reviewRouter);
+app.use("/faq", faqRouter);
 
 app.listen(5000,
     ()=>{
