@@ -35,7 +35,7 @@ export async function getReviewsByTarget(req, res){
 
     Review.find({targetId: targetId})
         .then((reviews) => {
-            if(review.length === 0) {
+            if(reviews.length === 0) {
                 res.json({
                     message: "No reviews found"
                 });
@@ -78,7 +78,7 @@ export async function deleteReview(req, res) {
             message: "Review deleted successfully"
         });
     } catch(error) {
-        res.statsu(400).json({
+        res.status(400).json({
             message: error.message
         });
     }

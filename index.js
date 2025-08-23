@@ -6,8 +6,8 @@ import dotenv from 'dotenv';
 import cropRouter from './routes/cropRouter.js';
 import reviewRouter from './routes/reviewRouter.js';
 import faqRouter from './routes/faqRouter.js';
-import ticketRouter from "./ticketRouter.js";
-import contactUsRouter from "./contactUsRoutes.js";
+import ticketRouter from "./routes/ticketRouter.js";
+import contactUsRouter from "./routes/contactUsRouter.js";
 dotenv.config();
 
 const app = express();

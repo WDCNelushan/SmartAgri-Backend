@@ -4,7 +4,7 @@ import Ticket from "../models/tickets.js"
 export async function createTicket(req, res){
     try {
         const ticket = new Ticket(req.body);
-        await ticket.savw();
+        await ticket.save();
         res.json({
             message: "Ticket created successfully"
         });

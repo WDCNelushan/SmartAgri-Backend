@@ -14,7 +14,7 @@ const reviewSchema = new mongoose.Schema({
         required: true
     },
 
-    targteId: {
+    targetId: {
          type: mongoose.Schema.Types.ObjectId, 
          refPath: "targetType" 
     },

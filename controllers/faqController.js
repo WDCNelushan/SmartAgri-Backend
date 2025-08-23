@@ -18,7 +18,7 @@ export async function createFAQ(req, res){
 //Get all FAQs
 export async function getFAQs(req, res){
     try {
-        const faqlist = await FAQ.find();
+        const faqList = await FAQ.find();
         res.json({
             list: faqList
         });
