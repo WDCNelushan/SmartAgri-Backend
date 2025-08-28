@@ -206,7 +206,8 @@ export async function CreateUser(req,res){
                 id: newUser._id,
                 email: newUser.email,
                 name: newUser.name,
-                role: newUser.role
+                role: newUser.role,
+                district: newUser.district
             }
         });
 
