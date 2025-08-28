@@ -154,7 +154,7 @@ export async function CreateUser(req,res){
             const existingDriver = await User.findOne({
                 'driverDetails.licenseNumber': licenseNumber
             });
-            
+
             if(existingDriver){
                 return res.status(400).json({
                     success: false,
@@ -224,6 +224,7 @@ export async function LoginUser(req,res){
             });
         }
 
+        //check input feilds are empty
         if(!password){
             return res.status(400).json({
                 success: false,
@@ -231,6 +232,16 @@ export async function LoginUser(req,res){
             });
         }
 
+        //Validate email format
+        const emailFormat = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+        if(!emailFormat.test(email)){
+            return res.status(400).json({
+                success: false,
+                message: "Please provide a valid email address"
+            });
+        }
+
+        //Check  if user exists
         const user = await User.findOne({email});
         if(!user){
             return res.status(400).json({
@@ -239,6 +250,7 @@ export async function LoginUser(req,res){
             });
         }
 
+        //Verify password
         const isPasswordCorrect = await bcrypt.compare(password,user.password);
         if(!isPasswordCorrect){
             return res.status(400).json({
@@ -254,20 +266,28 @@ export async function LoginUser(req,res){
             });
         }
 
+        //Generate JWT Token
         const token = jwt.sign({
             id: user._id,
             email: user.email,
             role: user.role
-        }, process.env.SECRET)
+        }, process.env.SECRET);
 
-        console.log(token);
+        //Send success response
         res.status(200).json({
             success: true,
             message: "User Logged In",
-            token: token
+            token: token,
+            user: {
+                id: user._id,
+                email: user.email,
+                name: user.name,
+                role: user.role
+            }
         });
+    
     }catch (error){
-
+        console.log("Login Error:", error);
         res.status(500).json({
             success: false,
             message: "Login failed",
@@ -276,3 +296,4 @@ export async function LoginUser(req,res){
 
     }
 }
+

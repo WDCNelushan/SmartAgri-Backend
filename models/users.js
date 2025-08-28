@@ -40,7 +40,8 @@ const userSchema = mongoose.Schema({
     },
     password:{
         type: String,
-        required: true
+        required: true,
+        select: false  // ← This hides password by default
     },
     profilePic: {
         type: String,
