@@ -74,3 +74,87 @@ export async function createOrder(req, res) {
       res.status(500).json({ message: "Error fetching orders", error: error.message });
     }
   }
+
+
+
+  /*export async function updateOrder(req, res) {
+    try {
+      const { id } = req.params; // order _id passed in URL
+      const updateData = req.body;
+  
+      const updatedOrder = await Order.findByIdAndUpdate(
+        id,
+        updateData,
+        { new: true, runValidators: true } // returns updated doc
+      );
+  
+      if (!updatedOrder) {
+        return res.status(404).json({ message: "Order not found" });
+      }
+  
+      res.status(200).json({
+        message: "Order updated successfully",
+        order: updatedOrder
+      });
+  
+    } catch (error) {
+      console.error(error);
+      res.status(500).json({
+        message: "Error updating order",
+        error: error.message
+      });
+    }
+  }
+  */
+
+  // Update order by custom orderId (e.g., SMG0001)
+export async function updateOrder(req, res) {
+  try {
+    const { orderId } = req.params; // custom orderId from URL
+    const updatedData = req.body;   // values to update
+
+    const updatedOrder = await Order.findOneAndUpdate(
+      { orderId: orderId },         // find by orderId instead of _id
+      updatedData,
+      { new: true }                 // return the updated document
+    );
+
+    if (!updatedOrder) {
+      return res.status(404).json({ message: "Order not found with ID " + orderId });
+    }
+
+    res.status(200).json({
+      message: "Order updated successfully",
+      order: updatedOrder
+    });
+
+  } catch (error) {
+    res.status(500).json({
+      message: "Error updating order",
+      error: error.message
+    });
+  }
+}
+
+export async function deleteOrder(req, res) {
+  try {
+    const { orderId } = req.params;   // Get orderId from URL
+
+    const deletedOrder = await Order.findOneAndDelete({ orderId: orderId });
+
+    if (!deletedOrder) {
+      return res.status(404).json({ message: "Order not found with ID " + orderId });
+    }
+
+    res.status(200).json({
+      message: "Order deleted successfully",
+      deletedOrder
+    });
+
+  } catch (error) {
+    res.status(500).json({
+      message: "Error deleting order",
+      error: error.message
+    });
+  }
+}
