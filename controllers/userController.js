@@ -43,6 +43,15 @@ export async function CreateUser(req,res){
             });
         }
 
+        //name validation
+        const nameFormat = /^[a-zA-Z\s]+$/;
+        if(!nameFormat.test(name)){
+            return res.status(400).json({
+                success: false,
+                message: "Name can only contain letters and spaces"
+            });
+        }
+
         //NIC validation
         const nicFormat = /^[0-9]{9}[vV]$|^[0-9]{12}$/;
         if(!nicFormat.test(nic)){

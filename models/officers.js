@@ -1,0 +1,57 @@
+import mongoose from "mongoose";
+
+const districts = [
+  "Colombo", "Gampaha", "Kalutara", "Kandy", "Matale", "Nuwara Eliya", "Galle",
+  "Matara", "Hambantota", "Jaffna", "Kilinochchi", "Mannar", "Vavuniya", "Mullaitivu", "Batticaloa",
+  "Ampara", "Trincomalee", "Kurunegala", "Puttalam", "Anuradhapura", "Polonnaruwa",
+  "Badulla", "Monaragala", "Ratnapura", "Kegalle"
+];
+
+const officerSchema = mongoose.Schema({
+    email:{
+        type: String,
+        required: true,
+        unique: true
+    },
+    name:{
+        type: String,
+        required: true
+    },
+    nic:{
+        type: String,
+        required: true,
+        unique: true
+    },
+    phone:{
+        type: String,
+        required: true,
+        unique: true
+    },
+    district: {
+        type: String,
+        required: true,
+        enum: districts
+    },
+    password:{
+        type: String,
+        required: true,
+        select: false  // ← This hides password by default
+    },
+    profilePic: {
+        type: String,
+        default: "https://uxwing.com/wp-content/themes/uxwing/download/peoples-avatars/user-profile-icon.png"
+    },
+    isBlocked:{
+        type: Boolean,
+        default: false
+    },
+    role:{
+        type: String,
+        required: true,
+        enum: ['agriOfficer','admin']
+    }
+});
+
+const Officer = mongoose.model('officers',officerSchema);
+
+export default Officer;
