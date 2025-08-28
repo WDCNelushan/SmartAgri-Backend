@@ -21,29 +21,91 @@ export async function CreateUser(req,res){
             shopPictures,
             farmPictures,
             licenseNumber,
-            vehicles
+            vehicleType,
+            numberPlate,
+            vehiclePictues
         } = req.body;
     
+        // Validate common fields
+        if(!email || !name || !nic || !phone || !address || !district || !password || !role){
+            return res.status(400).json({
+                success: false,
+                message: "All common fields are required"
+            });
+        }
 
-        //check if user already exists
+        //Email validation
+        const emailFormat = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+        if(!emailFormat.test(email)){
+            return res.status(400).json({
+                success: false,
+                message: "Please provide a valid email address"
+            });
+        }
+
+        //NIC validation
+        const nicFormat = /^[0-9]{9}[vV]$|^[0-9]{12}$/;
+        if(!nicFormat.test(nic)){
+            return res.status(400).json({
+                success: false,
+                message: "Please provide a valid NIC number"
+            });
+        }
+
+        //Phone validation
+        const phoneFormat = /^07[01245678][0-9]{7}$/;
+        if(!phoneFormat.test(phone)){
+            return res.status(400).json({
+                success: false,
+                message: "Please provide a valid phone number"
+            });
+        }
+
+        //District validation
+        const validDistricts = ["Colombo", "Gampaha", "Kalutara", "Kandy", "Matale", "Nuwara Eliya", "Galle",
+        "Matara", "Hambantota", "Jaffna", "Kilinochchi", "Mannar", "Vavuniya", "Mullaitivu", "Batticaloa",
+        "Ampara", "Trincomalee", "Kurunegala", "Puttalam", "Anuradhapura", "Polonnaruwa",
+        "Badulla", "Monaragala", "Ratnapura", "Kegalle"];
+
+        if(!validDistricts.includes(district)){
+                return res.status(400).json({
+                    success: false,
+                    message: "Please provide a valid district"
+                });
+        }
+
+        // Validate role
+        const validRoles = ['farmer','buyer','driver'];
+        if(!validRoles.includes(role)){
+            return res.status(400).json({
+                success: false,
+                message: 'Invalid role. Role must be "farmer", "buyer", or "driver".'
+            });
+        }
+
+        // Check for duplicates
         const existingUser = await User.findOne({
             $or: [
                 {email : email},
                 {nic : nic},
-                {phone : phone}
-            ]
+                {phone : phone}]
         });
 
         if(existingUser){
             if(existingUser.email === email){
                 return res.status(400).json({
+                    success: false,
                     message: "Email already in use"
                 });
-            }else if(existingUser.nic === nic){
+            }
+
+            if(existingUser.nic === nic){
                 return res.status(400).json({
                     message: "NIC already registered"
                 });
-            }else{
+            }
+
+            if(existingUser.phone === phone){
                 return res.status(400).json({
                     message: "Phone number already in use"
                 });
@@ -51,12 +113,10 @@ export async function CreateUser(req,res){
         }
 
         //Prepare role-specific data
-        let farmerDetails = undefined;
-        let buyerDetails = undefined;
-        let driverDetails = undefined;
+        let roleDetails = {};
 
         if(role === 'farmer'){
-            farmerDetails = {
+            roleDetails.farmerDetails = {
                 farmPictures : farmPictures || [],
                 status : 'pending'
             };
@@ -69,50 +129,51 @@ export async function CreateUser(req,res){
                     message: "Shop name is required"
                 });
             }
-            buyerDetails = {
+            roleDetails.buyerDetails = {
                 shopName,
                 shopPictures: shopPictures || []
             };
         }
 
         if(role === 'driver'){
-            if(!licenseNumber){
+            if(!licenseNumber || !vehicleType || !numberPlate){
                 return res.status(400).json({
                     success: false,
-                    message: "License Number is required"
-                });
-            }
-            if(!vehicles || !vehicles.length === 0){
-                return res.status(400).json({
-                    success: false,
-                    message: "At least one vehicle is required for driver"
+                    message: "Driver must provide license number and at least one vehicle with type and number plate"
                 });
             }
 
-            for(const vehicle of vehicles){
-                if(!vehicle.vehicleType){
-                    return res.status(400).json({
-                        success: false,
-                        message: "Each vehicle must have vehicle type"
-                    });
-                }
-
-                if(!vehicle.numberPlate){
-                    return res.status(400).json({
-                        success: false,
-                        message: "Each vehicle must have number plate"
-                    });
-                }
+            const validVehicleTypes = ['Tuk-Tuk', 'Small Truck', 'Pickup Van', 'Lorry/Truck'];
+            if(!validVehicleTypes.includes(vehicleType)){
+                return res.status(400).json({
+                    success: false,
+                    message: "Invalid vehicle type"
+                });
+            }
+            
+            const existingDriver = await User.findOne({
+                'driverDetails.licenseNumber': licenseNumber
+            });
+            
+            if(existingDriver){
+                return res.status(400).json({
+                    success: false,
+                    message: "License number already registered"
+                });
             }
 
-            driverDetails = {
+            roleDetails.driverDetails = {
                 licenseNumber,
                 isAvailable: true,
-                vehicles
+                vehicles: [{
+                    vehicleType,
+                    numberPlate,
+                    vehiclePictues: vehiclePictues || []
+                }]
             };
         }
 
-        const hashedPassword = bcrypt.hashSync(password,10);
+        const hashedPassword = await bcrypt.hash(password,10);
 
         const newUser = new User ({
             email,
@@ -124,20 +185,24 @@ export async function CreateUser(req,res){
             password: hashedPassword,
             profilePic: req.body.profilePic,
             role,
-            // Only include role-specific data if defined
-            ...(farmerDetails && { farmerDetails }),
-            ...(buyerDetails && { buyerDetails }),
-            ...(driverDetails && { driverDetails })
+            ...roleDetails
         });
 
         await newUser.save();
 
-        res.json({
+        res.status(201).json({
             success: true,
-            message: "User created successfully"
+            message: "User created successfully",
+            user: {
+                id: newUser._id,
+                email: newUser.email,
+                name: newUser.name,
+                role: newUser.role
+            }
         });
 
-    } catch(error) {
+    }catch(error) {
+        console.error("Error during user registration:", error);
         res.status(500).json({
             success: false,
             message: "User registration failed",
@@ -195,6 +260,7 @@ export async function LoginUser(req,res){
             role: user.role
         }, process.env.SECRET)
 
+        console.log(token);
         res.status(200).json({
             success: true,
             message: "User Logged In",

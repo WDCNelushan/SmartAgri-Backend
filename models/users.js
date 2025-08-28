@@ -72,7 +72,9 @@ const userSchema = mongoose.Schema({
     buyerDetails: {
         shopName: {
             type: String,
-            required: function() { return this.role === 'buyer'; }
+            required: function() { 
+                return this.role === 'buyer'; 
+            }
         },
         shopPictures: [{
             type: String
@@ -83,8 +85,9 @@ const userSchema = mongoose.Schema({
     driverDetails:{
         licenseNumber:{
             type: String,
-            required: function() { return this.role === 'driver'; },
-            unique: true
+            required: function() { 
+                return this.role === 'driver'; 
+            },
         },
         isAvailable: {
             type: Boolean,
@@ -93,12 +96,16 @@ const userSchema = mongoose.Schema({
         vehicles: [{
             vehicleType: {
                 type: String,
-                required: function() { return this.role === 'driver'; },
+                required: function() { 
+                    return this.role === 'driver'; 
+                },
                 enum: ['Tuk-Tuk', 'Small Truck', 'Pickup Van', 'Lorry/Truck']
             },
             numberPlate: {
                 type: String,
-                required: function() { return this.role === 'driver'; },
+                required: function() { 
+                    return this.role === 'driver'; 
+                },
             },
             vehiclePictures: [{
                 type: String
@@ -106,6 +113,17 @@ const userSchema = mongoose.Schema({
         }]
     }
 })
+
+//License number should be unique when it is not null
+userSchema.index(
+  { "driverDetails.licenseNumber": 1 },
+  {
+    unique: true,
+    partialFilterExpression: {
+      "driverDetails.licenseNumber": { $exists: true, $ne: null }
+    }
+  }
+);
 
 const User = mongoose.model("users",userSchema);
 
