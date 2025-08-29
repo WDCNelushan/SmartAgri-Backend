@@ -4,6 +4,8 @@ import mongoose from 'mongoose';
 import jwt from 'jsonwebtoken';
 import dotenv from 'dotenv';
 import cropRouter from './routes/cropRouter.js';
+import gov_contentRouter from './routes/gov_contentRouter.js';
+
 dotenv.config();
 
 const app = express();
@@ -19,6 +21,7 @@ connection.once("open",()=>{
 
 app.use(bodyParser.json());
 app.use("/api/crops", cropRouter);
+app.use("/api/gov_contents", gov_contentRouter);
 
 app.listen(5000,
     ()=>{

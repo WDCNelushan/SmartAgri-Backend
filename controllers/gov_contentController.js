@@ -4,7 +4,7 @@ export async function createContent(req, res) {
   try {
 
     //agriofficer only can create a content
-    if(req.user.role !== 'agriofficer'){
+    if(req.user !== 'agriofficer'){
       res.status(403).json({
         message: "Only Agri Officer can create contents"
       })
@@ -21,7 +21,7 @@ export async function createContent(req, res) {
 
   }catch (error) {
     res.status(500).json({ 
-      error: err.message 
+      error: "erorrrrrr" 
     });
   }
 };
