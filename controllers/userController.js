@@ -1,4 +1,5 @@
 import User from "../models/users.js";
+import Officer from "../models/officers.js";
 import bcrypt from 'bcrypt';
 import jwt from 'jsonwebtoken';
 import dotenv from 'dotenv';
@@ -227,6 +228,7 @@ export async function LoginUser(req,res){
     try{
         const {email,password} = req.body;
 
+        //check input feilds are empty
         if(!email){
             return res.status(400).json({
                 success: false,
@@ -234,7 +236,6 @@ export async function LoginUser(req,res){
             });
         }
 
-        //check input feilds are empty
         if(!password){
             return res.status(400).json({
                 success: false,
@@ -251,9 +252,25 @@ export async function LoginUser(req,res){
             });
         }
 
+        let LoginUser = null;
+        let role ='';
+
+        //Find user in User Collection(farmer,buyer,driver)
+        LoginUser = await User.findOne({email: email}).select("+password");
+        if(LoginUser){
+            role = LoginUser.role;
+        }
+
+        //Find user in Officer Collection(agriOfficer, admin)
+        if(!LoginUser){
+            LoginUser = await Officer.findOne({email: email}).select("+password");
+            if(LoginUser){
+                role = LoginUser.role;
+            }
+        }
+
         //Check  if user exists
-        const user = await User.findOne({email});
-        if(!user){
+        if(!LoginUser){
             return res.status(400).json({
                 success: false,
                 message: "User not found"
@@ -261,7 +278,7 @@ export async function LoginUser(req,res){
         }
 
         //Verify password
-        const isPasswordCorrect = await bcrypt.compare(password,user.password);
+        const isPasswordCorrect = await bcrypt.compare(password,LoginUser.password);
         if(!isPasswordCorrect){
             return res.status(400).json({
                 success: false,
@@ -269,7 +286,7 @@ export async function LoginUser(req,res){
             });
         }
 
-        if(user.isBlocked){
+        if(LoginUser.isBlocked){
             return res.status(400).json({
                 success: false,
                 message: "Account is blocked"
@@ -278,9 +295,9 @@ export async function LoginUser(req,res){
 
         //Generate JWT Token
         const token = jwt.sign({
-            id: user._id,
-            email: user.email,
-            role: user.role
+            id: LoginUser._id,
+            email: LoginUser.email,
+            role
         }, process.env.SECRET);
 
         //Send success response
@@ -289,10 +306,11 @@ export async function LoginUser(req,res){
             message: "User Logged In",
             token: token,
             user: {
-                id: user._id,
-                email: user.email,
-                name: user.name,
-                role: user.role
+                id: LoginUser._id,
+                email: LoginUser.email,
+                name: LoginUser.name,
+                role,
+                district: LoginUser.district
             }
         });
     

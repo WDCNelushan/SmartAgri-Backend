@@ -1,6 +1,6 @@
 import jwt from 'jsonwebtoken';
 import dotenv from 'dotenv';
-import Officer from '../models/officers';
+import Officer from '../models/officers.js';
 import User from '../models/users.js';
 
 dotenv.config();

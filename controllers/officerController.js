@@ -2,7 +2,7 @@ import Officer from "../models/officers.js";
 import bcrypt from 'bcrypt';
 
 //Register a new agri officer or another admin (Admin only)
-export async function createOfficer(req,res){
+export async function CreateOfficer(req,res){
     try {
         const {
             email,
