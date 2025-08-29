@@ -1,7 +1,7 @@
 import Tip from "../models/tips.js";
 
 export async function createTips(req,res){
-
+  try{
     //agriofficer only can create a tip
     if(req.user.role !== 'agriofficer'){
         res.status(403).json({
@@ -10,18 +10,18 @@ export async function createTips(req,res){
         return
     }
 
-    try{
-        const tip = new Tip(req.body);
-        await tip.save();
-        res.status(201).json({
-            message: "New tip created"
-        })
+    const tip = new Tip(req.body);
+    await tip.save();
+    
+    res.status(201).json({
+        message: "New tip created"
+    })
 
-    }catch(error){
-        res.status(500).json({
-            error: error.message
-        });
-    }    
+  }catch(error){
+    res.status(500).json({
+      error: error.message
+    });
+  }    
 };
 
 
@@ -103,7 +103,11 @@ export async function updateTip(req, res){
 
     Object.assign(tip, req.body);
     await tip.save();
-    res.json(tip);
+    
+    res.json({
+      message: "Tip updated successfully"
+    });
+
   } catch (err) {
     res.status(400).json({ error: err.message });
   }
