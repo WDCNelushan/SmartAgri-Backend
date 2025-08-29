@@ -3,6 +3,7 @@ import Officer from "../models/officers.js";
 import bcrypt from 'bcrypt';
 import jwt from 'jsonwebtoken';
 import dotenv from 'dotenv';
+import mongoose from "mongoose";
 dotenv.config();
 
 //Register a new user(Farmer,Buyer,Driver)
@@ -325,3 +326,152 @@ export async function LoginUser(req,res){
     }
 }
 
+//get user 
+export async function getUser(req, res) {
+    try {
+        const {id} = req.params;
+        const requestUser = req.user; //from authenticate middleware
+
+        //get a specific user by Id
+        if(id){
+            //validate objectId
+            if(!mongoose.Types.ObjectId.isValid(id)){
+                return res.status(400).json({
+                    success: false,
+                    message: "Invalid user ID"
+                });
+            }
+
+            //Try to find farmer, buyer or driver
+            let user = await User.findById(id).select("-password");
+            if(user){
+                //User can view their own profile
+                if(user._id.toString() === requestUser.id){
+                    return res.status(200).json({
+                        success: true,
+                        user
+                    });
+                }
+
+                //Admin can view any profile
+                if(requestUser.role === "admin"){
+                    return res.status(200).json({
+                        success: true,
+                        user
+                    });
+                }
+
+                //Agri Officer can view only pending farmers in their district.
+                if(requestUser.role === "agriOfficer"){
+                    if(user.role === "farmer" && user.farmerDetails.status === "pending" && user.district === requestUser.district){
+                        return res.status(200).json({
+                            success: true,
+                            user
+                        });
+                    }else{
+                        return res.status(403).json({
+                            success: false,
+                            message: "You can only view pending farmers in your district"
+                        });
+                    }
+                }
+
+                //Buyer can view farmer and driver profiles
+                if(requestUser.role === "buyer"){
+                    if(user.role === "farmer" || user.role === "driver"){
+                        return res.status(200).json({
+                            success: true,
+                            user
+                        });
+                    }else{
+                        return res.status(403).json({
+                            success: false,
+                            message: "You can only view farmer and driver profiles"
+                        });
+                    }
+                }
+
+                //Driver or farmer can only view their own profile
+                if(requestUser.role === "driver" || requestUser.role === "farmer"){
+                    if(user._id.toString() === requestUser.id){
+                        return res.status(200).json({    //Allow to view their one profile 
+                            success: true,
+                            user
+                        });
+                    }else{  //Dent to view someone else profile
+                        return res.status(403).json({
+                            success: false,
+                            message: "You can only view your own profile"
+                        });
+                    }
+                }
+
+                return res.status(403).json({
+                    success: false,
+                    message: "Access denied"
+                });
+            }
+
+            //Try to find agri officer or admin
+            const officer = await Officer.findById(id).select("-password");
+            if(officer){
+                //Allow Admin to view any profile(agri officer or admin)
+                if(requestUser.role === "admin"){
+                    return res.status(200).json({
+                        success: true,
+                        user: officer
+                    });
+                }
+
+                //Allow agri officer to view their own profile
+                if(requestUser.role === "agriOfficer"){
+                    if(officer._id.toString() === requestUser.id){
+                        return res.status(200).json({
+                            success: true,
+                            user: officer
+                        });
+                    }
+                }
+
+                //Deny all other access to officer profiles
+                return res.status(403).json({
+                    success: false,
+                    message: "You do not have permission to view this profile"
+                });
+            }
+
+            //If user is not found
+            return res.status(404).json({
+                success: false,
+                message: "User not found"
+            });
+        }
+
+        //If ID is not provided, return based on role
+        //only Admin can get all users
+        if(requestUser.role !== 'admin'){
+            return res.status(403).json({
+                success: false,
+                message: "Only admin can view all users"
+            });
+        }
+
+        const users = await User.find().select("-password");
+        const officers = await Officer.find().select("-password");
+
+        return res.status(200).json({
+            success: true,
+            count: users.length + officers.length,
+            users,
+            officers
+        });
+
+    }catch (error){
+        console.log("Error in GetUser:", error);
+        return res.status(500).json({
+            success: false,
+            message: "Failed to get user",
+            error: error.message
+        });
+    }
+}
