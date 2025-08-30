@@ -3,7 +3,6 @@ import Officer from "../models/officers.js";
 import bcrypt from 'bcrypt';
 import jwt from 'jsonwebtoken';
 import dotenv from 'dotenv';
-import mongoose from "mongoose";
 dotenv.config();
 
 //Register a new user(Farmer,Buyer,Driver)
@@ -140,6 +139,15 @@ export async function CreateUser(req,res){
                     message: "Shop name is required"
                 });
             }
+
+            const shopNameFormat = /^[A-Za-z\s]+$/;
+            if(!shopNameFormat.test(shopName)){
+                return res.status(400).json({
+                    success: false,
+                    message: "Shop name can only contain letters and spaces"
+                });
+            }
+
             roleDetails.buyerDetails = {
                 shopName,
                 shopPictures: shopPictures || []
@@ -161,7 +169,16 @@ export async function CreateUser(req,res){
                     message: "Invalid vehicle type"
                 });
             }
-            
+
+            //Number plate validation
+            const numberPlateFormat = /^[A-Z]{2,3}-[0-9]{4}$/;
+            if(!numberPlateFormat.test(numberPlate)){
+                return res.status(400).json({
+                    success: false,
+                    message: "Number plate must be in format XX-0000"
+                });
+            }
+
             const existingDriver = await User.findOne({
                 'driverDetails.licenseNumber': licenseNumber
             });
@@ -471,6 +488,90 @@ export async function getUser(req, res) {
         return res.status(500).json({
             success: false,
             message: "Failed to get user",
+            error: error.message
+        });
+    }
+}
+
+// Update User profile
+export async function updateUserProfile(req, res) {
+    try {
+        const editUser = await User.findById(req.user.id).select("+password");
+
+        if (!editUser) {
+            return res.status(404).json({
+                success: false,
+                message: "User not found"
+            });
+        }
+
+        const {
+            newEmail,
+            name,
+            nic,
+            phone,
+            currentPassword,
+            newPassword,
+            profilePic,
+            shopName,
+            shopPictures,
+            farmPictures,
+            licenseNumber,
+            vehicleType,
+            numberPlate,
+            vehiclePictues
+        } = req.body;
+
+        //Block disallowed updates
+        if (req.body.address) {
+            return res.status(400).json({
+                success: false,
+                message: "Address cannot be updated"
+            });
+        }
+
+        if(req.body.district){
+            return res.status(400).json({
+                success: false,
+                message: "District cannot be updated"
+            });
+        }
+
+        if(req.body.role){
+            return res.status(400).json({
+                success: false,
+                message: "Role cannot be updated"
+            });
+        }
+
+        //Update general fields
+        
+        // Validate request body
+        if (!name || !email || !role) {
+            return res.status(400).json({
+                success: false,
+                message: "Please provide all required fields"
+            });
+        }
+
+        // Find user and update
+        const user = await User.findByIdAndUpdate(userId, { name, email, role }, { new: true });
+        if (!user) {
+            return res.status(404).json({
+                success: false,
+                message: "User not found"
+            });
+        }
+
+        return res.status(200).json({
+            success: true,
+            user
+        });
+    } catch (error) {
+        console.log("Error in UpdateUserProfile:", error);
+        return res.status(500).json({
+            success: false,
+            message: "Failed to update user profile",
             error: error.message
         });
     }
