@@ -496,9 +496,9 @@ export async function getUser(req, res) {
 // Update User profile
 export async function updateUserProfile(req, res) {
     try {
-        const editUser = await User.findById(req.user.id).select("+password");
+        const user = await User.findById(req.user.id).select("+password");
 
-        if (!editUser) {
+        if (!user) {
             return res.status(404).json({
                 success: false,
                 message: "User not found"
@@ -519,7 +519,7 @@ export async function updateUserProfile(req, res) {
             licenseNumber,
             vehicleType,
             numberPlate,
-            vehiclePictues
+            vehiclePictures
         } = req.body;
 
         //Block disallowed updates
@@ -545,33 +545,255 @@ export async function updateUserProfile(req, res) {
         }
 
         //Update general fields
-        
-        // Validate request body
-        if (!name || !email || !role) {
+        //Update Email
+        if (newEmail && newEmail !== user.email) {
+            const emailFormat = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+            if(!emailFormat.test(newEmail)){
+                return res.status(400).json({
+                    success: false,
+                    message: "Please provide a valid email address"
+                });
+            }
+        }
+
+        const existingUser = await User.findOne({ email: newEmail });
+        if (existingUser) {
             return res.status(400).json({
                 success: false,
-                message: "Please provide all required fields"
+                message: "Email is already in use"
             });
         }
 
-        // Find user and update
-        const user = await User.findByIdAndUpdate(userId, { name, email, role }, { new: true });
-        if (!user) {
-            return res.status(404).json({
-                success: false,
-                message: "User not found"
-            });
+        //Generate verification token
+        const token = jwt.sign({
+            id: user._id,
+            email: user.email,
+            role: user.role
+        }, process.env.SECRET, { expiresIn: "1h" });
+
+        //return verification link
+
+        //Update name
+        if(name){
+            const nameFormat = /^[a-zA-Z\s]+$/;
+            if(!nameFormat.test(name)){
+                return res.status(400).json({
+                    success: false,
+                    message: "Please provide a valid name"
+                });
+            }
+            user.name = name;
         }
 
-        return res.status(200).json({
+        //Update nic
+        if(nic){
+            const nicFormat = /^[0-9]{9}[vV]$|^[0-9]{12}$/;
+            if(!nicFormat.test(nic)){
+                return res.status(400).json({
+                    success: false,
+                    message: "Please provide a valid NIC"
+                });
+            }
+
+            const existingUser = await User.findOne({ nic });
+            if (existingUser) {
+                return res.status(400).json({
+                    success: false,
+                    message: "NIC is already in use"
+                });
+            }
+            user.nic = nic;
+        }
+
+        //Update phone number
+        if(phone){
+            const phoneFormat = /^07[0123456789]\d{7}$/;
+            if(!phoneFormat.test(phone)){
+                return res.status(400).json({
+                    success: false,
+                    message: "Please provide a valid phone number"
+                });
+            }
+
+            const existingUser = await User.findOne({ phone });
+            if (existingUser) {
+                return res.status(400).json({
+                    success: false,
+                    message: "Phone number is already in use"
+                });
+            }
+            user.phone = phone;
+        }
+
+        //Update Password
+        if (newPassword) {
+            if (!currentPassword) {
+                return res.status(400).json({
+                    success: false,
+                    message: "Current password is required to change password"
+                });
+            }
+
+            if(newPassword.length < 6) {
+                return res.status(400).json({
+                    success: false,
+                    message: "New password must be at least 6 characters long"
+                });
+            }
+
+            const isMatch = await bcrypt.compare(currentPassword, editUser.password);
+            if (!isMatch) {
+                return res.status(400).json({
+                    success: false,
+                    message: "Current password is incorrect"
+                });
+            }
+
+            user.password = await bcrypt.hash(newPassword, 10);
+        }
+
+        //Update profile picture
+        if(profilePic) {
+            user.profilePic = profilePic;
+        }
+
+        // Update farm pictures
+        if(user.role === "farmer"){
+            if(Array.isArray(farmPictures)){
+                user.farmerDetails.farmPictures = farmPictures;
+            }
+        }
+
+        // Update buyer details(shop name, shop picture)
+        if(user.role === "buyer"){
+            if(shopName){
+                const shopNameFormat = /^[A-Za-z\s]+$/;
+                if(!shopNameFormat.test(shopName)){
+                    return res.status(400).json({
+                        success: false,
+                        message: "Please provide a valid shop name"
+                    });
+                }
+                user.buyerDetails.shopName = shopName;
+            }
+
+            if(Array.isArray(shopPictures)){
+                user.buyerDetails.shopPictures = shopPictures;
+            }
+        }
+
+        //Update driver details(license number, vehicleType, isAvailable, numberPlate, vehiclePictures)
+        if(user.role === "driver"){
+            if(licenseNumber){
+                const existingUser = await User.findOne({ "driverDetails.licenseNumber": licenseNumber });
+                if (existingUser) {
+                    return res.status(400).json({
+                        success: false,
+                        message: "License number is already in use"
+                    });
+                }
+                user.driverDetails.licenseNumber = licenseNumber;
+            }
+
+            if(isAvailable !== undefined){
+                user.driverDetails.isAvailable = isAvailable;
+            }
+
+            const vehicle = user.driverDetails.vehicles[0];
+            if(vehicleType){
+                const validTypes = ['Tuk Tuk', 'Small Truck','Pickup Van', 'Lorry/Truck'];
+                if(!validTypes.includes(vehicleType)){
+                    return res.status(400).json({
+                        success: false,
+                        message: "Please provide a valid vehicle type"
+                    });
+                }
+                vehicle.vehicleType = vehicleType;
+            }
+
+            if(numberPlate){
+                const existingUser = await User.findOne({ "driverDetails.vehicles.numberPlate": numberPlate });
+                if (existingUser) {
+                    return res.status(400).json({
+                        success: false,
+                        message: "Number plate is already in use"
+                    });
+                }
+                vehicle.numberPlate = numberPlate;
+            }
+
+            if(Array.isArray(vehiclePictures)){
+                vehicle.vehiclePictures = vehiclePictures;
+            }
+        }
+
+        //Save all updates
+        const updatedUser = await user.save();
+
+        //Return success (exclude password)
+        res.status(200).json({
             success: true,
-            user
+            message: "User profile updated successfully",
+            user: {
+                id: updatedUser._id,
+                name: updatedUser.name,
+                email: updatedUser.email,
+                role: updatedUser.role,
+                nic: updatedUser.nic,
+                phone: updatedUser.phone,
+                address: updatedUser.address,
+                district: updatedUser.district,
+                profilePic: updatedUser.profilePic,
+                buyerDetails: updatedUser.buyerDetails,
+                driverDetails: updatedUser.driverDetails,
+                farmerDetails: updatedUser.farmerDetails
+            }
         });
+
     } catch (error) {
         console.log("Error in UpdateUserProfile:", error);
         return res.status(500).json({
             success: false,
             message: "Failed to update user profile",
+            error: error.message
+        });
+    }
+}
+
+//Email verification
+export async function verifyEmail(req, res) {
+    try {
+        const { token } = req.query;
+        if(!token){
+            return res.status(400).json({
+                success: false,
+                message: "Token is required"
+            });
+        }
+
+        const decoded = jwt.verify(token, process.env.SECRET);
+        const user = await User.findById(decoded.id);
+
+        if (!user) {
+            return res.status(404).json({
+                success: false,
+                message: "Invalid token"
+            });
+        }
+
+        user.email = decoded.email;
+        await user.save();
+
+        res.status(200).json({
+            success: true,
+            message: "Email verified successfully"
+        });
+
+    } catch (error) {
+        console.log("Error in verifyEmail:", error);
+        return res.status(500).json({
+            success: false,
+            message: "Failed to verify email",
             error: error.message
         });
     }

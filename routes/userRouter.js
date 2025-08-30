@@ -1,5 +1,5 @@
 import express from 'express'
-import { CreateUser, LoginUser, getUser } from '../controllers/userController.js'
+import { CreateUser, LoginUser, getUser, updateUserProfile, verifyEmail } from '../controllers/userController.js'
 import { authenticateUser, adminOnly } from '../middleware/auth.js';
 
 const UserRouter = express.Router();
@@ -8,5 +8,7 @@ UserRouter.post("/",CreateUser);
 UserRouter.post("/login",LoginUser);
 UserRouter.get("/:id", authenticateUser, getUser); //get user by id
 UserRouter.get("/", authenticateUser, adminOnly, getUser); //get all users (admin only)
+UserRouter.patch("/profile", authenticateUser, updateUserProfile);
+UserRouter.patch("/verify-email", verifyEmail);  
 
 export default UserRouter;
