@@ -1113,3 +1113,7 @@ export async function deleteUser(req, res) {
         });
     }
 }
+
+//Approve farmer account deletion
+
+//Deactivate inactive user accounts by admin (last 2 years )
