@@ -304,10 +304,19 @@ export async function LoginUser(req,res){
             });
         }
 
+        //check if account is blocked
         if(LoginUser.isBlocked){
             return res.status(400).json({
                 success: false,
                 message: "Account is blocked"
+            });
+        }
+
+        //Block login if user is a farmer and status is pending
+        if(LoginUser.role === "farmer" && LoginUser.farmerDetails.status === "pending"){
+            return res.status(403).json({
+                success: false,
+                message: "Your account is pending. Please wait for  agi officer's approval."
             });
         }
 
@@ -794,6 +803,75 @@ export async function verifyEmail(req, res) {
         return res.status(500).json({
             success: false,
             message: "Failed to verify email",
+            error: error.message
+        });
+    }
+}
+
+//Update farmer status
+export async function updateFarmerStatus(req, res) {
+    try {
+        const { id } = req.params;
+        const { status } = req.body;
+
+        const agriOfficer = await Officer.findById(req.user.id);
+
+        //Check if requester is an agri officer
+        if (!agriOfficer) {
+            return res.status(404).json({
+                success: false,
+                message: "Only agri officer can verify farmers"
+            });
+        }
+
+        //Validate status
+        const validStatuses = ['approved', 'rejected'];
+        if (!validStatuses.includes(status)) {
+            return res.status(400).json({
+                success: false,
+                message: "Status must be 'approved' or 'rejected'"
+            });
+        }
+
+        //Find farmer
+        const farmer = await User.findById(id);
+        if (!farmer) {
+            return res.status(404).json({
+                success: false,
+                message: "Farmer not found"
+            });
+        }
+
+        //Check if farmer is still pending
+        if(farmer.farmerDetails.status !== 'pending'){
+            return res.status(400).json({
+                success: false,
+                message: `Farmer is already ${farmer.farmerDetails.status}`
+            });
+        }
+
+        //Check if farmer is in same district
+        if (farmer.district !== agriOfficer.district) {
+            return res.status(403).json({
+                success: false,
+                message: `You can only verify farmers in your district (${agriOfficer.district})`
+            });
+        }
+
+        //Update status
+        farmer.farmerDetails.status = status;
+        await farmer.save();
+
+        res.status(200).json({
+            success: true,
+            message: "Farmer status updated successfully"
+        });
+
+    } catch (error) {
+        console.log("Error in updateFarmerStatus:", error);
+        return res.status(500).json({
+            success: false,
+            message: "Failed to update farmer status",
             error: error.message
         });
     }
