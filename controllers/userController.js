@@ -3,6 +3,7 @@ import Officer from "../models/officers.js";
 import bcrypt from 'bcrypt';
 import jwt from 'jsonwebtoken';
 import dotenv from 'dotenv';
+import mongoose from "mongoose";
 dotenv.config();
 
 //Register a new user(Farmer,Buyer,Driver)
@@ -502,6 +503,38 @@ export async function getUser(req, res) {
     }
 }
 
+//Display pending farmers
+export async function getPendingFarmers (req, res) {
+    try {
+        const agriOfficer = await Officer.findById(req.user.id);
+        if (!agriOfficer || agriOfficer.role !== "agriOfficer") {
+            return res.status(404).json({
+                success: false,
+                message: "Agri officer not found"
+            });
+        }
+
+        const pendingFarmers = await User.find({
+            role: 'farmer',
+            'farmerDetails.status': 'pending',
+            district: agriOfficer.district
+        }).select("-password");
+
+        return res.status(200).json({
+            success: true,
+            count: pendingFarmers.length,
+            farmers: pendingFarmers
+        });
+    } catch (error) {
+        console.log("Error in GetPendingFarmers:", error);
+        return res.status(500).json({
+            success: false,
+            message: "Failed to get pending farmers",
+            error: error.message
+        });
+    }
+}
+
 // Update User profile
 export async function updateUserProfile(req, res) {
     try {
@@ -817,7 +850,7 @@ export async function updateFarmerStatus(req, res) {
         const agriOfficer = await Officer.findById(req.user.id);
 
         //Check if requester is an agri officer
-        if (!agriOfficer) {
+        if (!agriOfficer || agriOfficer.role !== "agriOfficer") {
             return res.status(404).json({
                 success: false,
                 message: "Only agri officer can verify farmers"
@@ -876,3 +909,152 @@ export async function updateFarmerStatus(req, res) {
         });
     }
 }
+
+// Block users by admin
+export async function blockUser(req, res) {
+    try {
+        const { id } = req.params;
+
+        //Validate objectId
+        if (!mongoose.Types.ObjectId.isValid(id)) {
+            return res.status(400).json({
+                success: false,
+                message: "Invalid user ID"
+            });
+        }
+
+        const admin = await User.findById(req.user.id);
+
+        //Ensure requester is an admin
+        if (!admin || admin.role !== "admin") {
+            return res.status(403).json({
+                success: false,
+                message: "Only admin can block users"
+            });
+        }
+
+        //Try to find in User collection
+        let user = await User.findById(id);
+        let isOfficer = false;
+
+        if (!user) {
+            //Try to find in Officer collection
+            user = await Officer.findById(id);
+            if(!user){
+                return res.status(404).json({
+                    success: false,
+                    message: "User not found"
+                });
+            }
+        }
+
+        //Prevent Admin from blocking another admin
+        if (user.role === "admin" && isOfficer) {
+            return res.status(403).json({
+                success: false,
+                message: "Admin cannot block another admin"
+            });
+        }
+
+        user.isBlocked = true;
+        await user.save();
+
+        res.status(200).json({
+            success: true,
+            message: "User blocked successfully"
+        });
+
+    } catch (error) {
+        console.log("Error in blockUser:", error);
+        return res.status(500).json({
+            success: false,
+            message: "Failed to block user",
+            error: error.message
+        });
+    }
+}
+
+//Unblock user by admin
+export async function unblockUser(req, res) {
+    try {
+        const { id } = req.params;
+
+        //Validate objectId
+        if (!mongoose.Types.ObjectId.isValid(id)) {
+            return res.status(400).json({
+                success: false,
+                message: "Invalid user ID"
+            });
+        }
+
+        const admin = await User.findById(req.user.id);
+
+        //Ensure requester is an admin
+        if (!admin || admin.role !== "admin") {
+            return res.status(403).json({
+                success: false,
+                message: "Only admin can unblock users"
+            });
+        }
+
+        //Try to find in User collection
+        let user = await User.findById(id);
+        let isOfficer = false;
+
+        if (!user) {
+            //Try to find in Officer collection
+            user = await Officer.findById(id);
+            if (!user) {
+                return res.status(404).json({
+                    success: false,
+                    message: "User not found"
+                });
+            }
+        }
+
+        user.isBlocked = false;
+        await user.save();
+
+        res.status(200).json({
+            success: true,
+            message: "User unblocked successfully"
+        });
+
+    } catch (error) {
+        console.log("Error in unblockUser:", error);
+        return res.status(500).json({
+            success: false,
+            message: "Failed to unblock user",
+            error: error.message
+        });
+    }
+}
+
+//Get available drivers
+export async function getAvailableDrivers(req, res) {
+    try {
+        //Only buyers can access this
+        if (req.user.role !== "buyer") {
+            return res.status(403).json({
+                success: false,
+                message: "Only buyers"
+            });
+        }
+
+        const drivers = await User.find({ role: 'driver', 'driverDetails.isAvailable': true }).select('-password');
+        res.status(200).json({
+            success: true,
+            count: drivers.length,
+            drivers
+        });
+    } catch (error) {
+        console.log("Error in getAvailableDrivers:", error);
+        return res.status(500).json({
+            success: false,
+            message: "Failed to get available drivers",
+            error: error.message
+        });
+    }
+}
+
+

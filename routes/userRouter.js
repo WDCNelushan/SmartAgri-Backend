@@ -1,6 +1,6 @@
 import express from 'express'
-import { CreateUser, LoginUser, getUser, updateUserProfile, verifyEmail } from '../controllers/userController.js'
-import { authenticateUser, adminOnly } from '../middleware/auth.js';
+import { CreateUser, LoginUser, blockUser, getAvailableDrivers, getPendingFarmers, getUser, unblockUser, updateFarmerStatus, updateUserProfile, verifyEmail } from '../controllers/userController.js'
+import { authenticateUser, adminOnly, agriOfficerOnly, buyerOnly } from '../middleware/auth.js';
 
 const UserRouter = express.Router();
 
@@ -9,6 +9,11 @@ UserRouter.post("/login",LoginUser);
 UserRouter.get("/:id", authenticateUser, getUser); //get user by id
 UserRouter.get("/", authenticateUser, adminOnly, getUser); //get all users (admin only)
 UserRouter.patch("/profile", authenticateUser, updateUserProfile);
-UserRouter.patch("/verify-email", verifyEmail);  
+UserRouter.patch("/verify-email", verifyEmail); 
+UserRouter.patch("/:id/status", authenticateUser, agriOfficerOnly, updateFarmerStatus); 
+UserRouter.get("/pending-farmers", authenticateUser, agriOfficerOnly, getPendingFarmers);
+UserRouter.patch("/:id/block", authenticateUser, adminOnly, blockUser);
+UserRouter.patch("/:id/unblock", authenticateUser, adminOnly, unblockUser);
+UserRouter.get("/drivers-available", authenticateUser, buyerOnly, getAvailableDrivers);
 
 export default UserRouter;
