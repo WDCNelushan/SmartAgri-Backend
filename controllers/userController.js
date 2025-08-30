@@ -1,0 +1,578 @@
+import User from "../models/users.js";
+import Officer from "../models/officers.js";
+import bcrypt from 'bcrypt';
+import jwt from 'jsonwebtoken';
+import dotenv from 'dotenv';
+dotenv.config();
+
+//Register a new user(Farmer,Buyer,Driver)
+export async function CreateUser(req,res){
+
+    try{
+        const {
+            email,
+            name,
+            nic,
+            phone,
+            address,
+            district,
+            password,
+            role,
+            shopName,
+            shopPictures,
+            farmPictures,
+            licenseNumber,
+            vehicleType,
+            numberPlate,
+            vehiclePictues
+        } = req.body;
+    
+        // Validate common fields
+        if(!email || !name || !nic || !phone || !address || !district || !password || !role){
+            return res.status(400).json({
+                success: false,
+                message: "All common fields are required"
+            });
+        }
+
+        //Email validation
+        const emailFormat = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+        if(!emailFormat.test(email)){
+            return res.status(400).json({
+                success: false,
+                message: "Please provide a valid email address"
+            });
+        }
+
+        //name validation
+        const nameFormat = /^[a-zA-Z\s]+$/;
+        if(!nameFormat.test(name)){
+            return res.status(400).json({
+                success: false,
+                message: "Name can only contain letters and spaces"
+            });
+        }
+
+        //NIC validation
+        const nicFormat = /^[0-9]{9}[vV]$|^[0-9]{12}$/;
+        if(!nicFormat.test(nic)){
+            return res.status(400).json({
+                success: false,
+                message: "Please provide a valid NIC number"
+            });
+        }
+
+        //Phone validation
+        const phoneFormat = /^07[01245678][0-9]{7}$/;
+        if(!phoneFormat.test(phone)){
+            return res.status(400).json({
+                success: false,
+                message: "Please provide a valid phone number"
+            });
+        }
+
+        //District validation
+        const validDistricts = ["Colombo", "Gampaha", "Kalutara", "Kandy", "Matale", "Nuwara Eliya", "Galle",
+        "Matara", "Hambantota", "Jaffna", "Kilinochchi", "Mannar", "Vavuniya", "Mullaitivu", "Batticaloa",
+        "Ampara", "Trincomalee", "Kurunegala", "Puttalam", "Anuradhapura", "Polonnaruwa",
+        "Badulla", "Monaragala", "Ratnapura", "Kegalle"];
+
+        if(!validDistricts.includes(district)){
+                return res.status(400).json({
+                    success: false,
+                    message: "Please provide a valid district"
+                });
+        }
+
+        // Validate role
+        const validRoles = ['farmer','buyer','driver'];
+        if(!validRoles.includes(role)){
+            return res.status(400).json({
+                success: false,
+                message: 'Invalid role. Role must be "farmer", "buyer", or "driver".'
+            });
+        }
+
+        // Check for duplicates
+        const existingUser = await User.findOne({
+            $or: [
+                {email : email},
+                {nic : nic},
+                {phone : phone}]
+        });
+
+        if(existingUser){
+            if(existingUser.email === email){
+                return res.status(400).json({
+                    success: false,
+                    message: "Email already in use"
+                });
+            }
+
+            if(existingUser.nic === nic){
+                return res.status(400).json({
+                    message: "NIC already registered"
+                });
+            }
+
+            if(existingUser.phone === phone){
+                return res.status(400).json({
+                    message: "Phone number already in use"
+                });
+            }
+        }
+
+        //Prepare role-specific data
+        let roleDetails = {};
+
+        if(role === 'farmer'){
+            roleDetails.farmerDetails = {
+                farmPictures : farmPictures || [],
+                status : 'pending'
+            };
+        }
+
+        if(role === 'buyer'){
+            if(!shopName){
+                return res.status(400).json({
+                    success: false,
+                    message: "Shop name is required"
+                });
+            }
+
+            const shopNameFormat = /^[A-Za-z\s]+$/;
+            if(!shopNameFormat.test(shopName)){
+                return res.status(400).json({
+                    success: false,
+                    message: "Shop name can only contain letters and spaces"
+                });
+            }
+
+            roleDetails.buyerDetails = {
+                shopName,
+                shopPictures: shopPictures || []
+            };
+        }
+
+        if(role === 'driver'){
+            if(!licenseNumber || !vehicleType || !numberPlate){
+                return res.status(400).json({
+                    success: false,
+                    message: "Driver must provide license number and at least one vehicle with type and number plate"
+                });
+            }
+
+            const validVehicleTypes = ['Tuk-Tuk', 'Small Truck', 'Pickup Van', 'Lorry/Truck'];
+            if(!validVehicleTypes.includes(vehicleType)){
+                return res.status(400).json({
+                    success: false,
+                    message: "Invalid vehicle type"
+                });
+            }
+
+            //Number plate validation
+            const numberPlateFormat = /^[A-Z]{2,3}-[0-9]{4}$/;
+            if(!numberPlateFormat.test(numberPlate)){
+                return res.status(400).json({
+                    success: false,
+                    message: "Number plate must be in format XX-0000"
+                });
+            }
+
+            const existingDriver = await User.findOne({
+                'driverDetails.licenseNumber': licenseNumber
+            });
+
+            if(existingDriver){
+                return res.status(400).json({
+                    success: false,
+                    message: "License number already registered"
+                });
+            }
+
+            roleDetails.driverDetails = {
+                licenseNumber,
+                isAvailable: true,
+                vehicles: [{
+                    vehicleType,
+                    numberPlate,
+                    vehiclePictues: vehiclePictues || []
+                }]
+            };
+        }
+
+        const hashedPassword = await bcrypt.hash(password,10);
+
+        const newUser = new User ({
+            email,
+            name,
+            nic,
+            phone,
+            address,
+            district,
+            password: hashedPassword,
+            profilePic: req.body.profilePic,
+            role,
+            ...roleDetails
+        });
+
+        await newUser.save();
+
+        res.status(201).json({
+            success: true,
+            message: "User created successfully",
+            user: {
+                id: newUser._id,
+                email: newUser.email,
+                name: newUser.name,
+                role: newUser.role,
+                district: newUser.district
+            }
+        });
+
+    }catch(error) {
+        console.error("Error during user registration:", error);
+        res.status(500).json({
+            success: false,
+            message: "User registration failed",
+            error: error.message
+        });
+    }
+}
+
+//Login User
+export async function LoginUser(req,res){
+
+    try{
+        const {email,password} = req.body;
+
+        //check input feilds are empty
+        if(!email){
+            return res.status(400).json({
+                success: false,
+                message: "Email is required"
+            });
+        }
+
+        if(!password){
+            return res.status(400).json({
+                success: false,
+                message: "Password is required"
+            });
+        }
+
+        //Validate email format
+        const emailFormat = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+        if(!emailFormat.test(email)){
+            return res.status(400).json({
+                success: false,
+                message: "Please provide a valid email address"
+            });
+        }
+
+        let LoginUser = null;
+        let role ='';
+
+        //Find user in User Collection(farmer,buyer,driver)
+        LoginUser = await User.findOne({email: email}).select("+password");
+        if(LoginUser){
+            role = LoginUser.role;
+        }
+
+        //Find user in Officer Collection(agriOfficer, admin)
+        if(!LoginUser){
+            LoginUser = await Officer.findOne({email: email}).select("+password");
+            if(LoginUser){
+                role = LoginUser.role;
+            }
+        }
+
+        //Check  if user exists
+        if(!LoginUser){
+            return res.status(400).json({
+                success: false,
+                message: "User not found"
+            });
+        }
+
+        //Verify password
+        const isPasswordCorrect = await bcrypt.compare(password,LoginUser.password);
+        if(!isPasswordCorrect){
+            return res.status(400).json({
+                success: false,
+                message: "Invalid Password"
+            });
+        }
+
+        if(LoginUser.isBlocked){
+            return res.status(400).json({
+                success: false,
+                message: "Account is blocked"
+            });
+        }
+
+        //Generate JWT Token
+        const token = jwt.sign({
+            id: LoginUser._id,
+            email: LoginUser.email,
+            role
+        }, process.env.SECRET);
+
+        //Send success response
+        res.status(200).json({
+            success: true,
+            message: "User Logged In",
+            token: token,
+            user: {
+                id: LoginUser._id,
+                email: LoginUser.email,
+                name: LoginUser.name,
+                role,
+                district: LoginUser.district
+            }
+        });
+    
+    }catch (error){
+        console.log("Login Error:", error);
+        res.status(500).json({
+            success: false,
+            message: "Login failed",
+            error: error.message
+        });
+
+    }
+}
+
+//get user 
+export async function getUser(req, res) {
+    try {
+        const {id} = req.params;
+        const requestUser = req.user; //from authenticate middleware
+
+        //get a specific user by Id
+        if(id){
+            //validate objectId
+            if(!mongoose.Types.ObjectId.isValid(id)){
+                return res.status(400).json({
+                    success: false,
+                    message: "Invalid user ID"
+                });
+            }
+
+            //Try to find farmer, buyer or driver
+            let user = await User.findById(id).select("-password");
+            if(user){
+                //User can view their own profile
+                if(user._id.toString() === requestUser.id){
+                    return res.status(200).json({
+                        success: true,
+                        user
+                    });
+                }
+
+                //Admin can view any profile
+                if(requestUser.role === "admin"){
+                    return res.status(200).json({
+                        success: true,
+                        user
+                    });
+                }
+
+                //Agri Officer can view only pending farmers in their district.
+                if(requestUser.role === "agriOfficer"){
+                    if(user.role === "farmer" && user.farmerDetails.status === "pending" && user.district === requestUser.district){
+                        return res.status(200).json({
+                            success: true,
+                            user
+                        });
+                    }else{
+                        return res.status(403).json({
+                            success: false,
+                            message: "You can only view pending farmers in your district"
+                        });
+                    }
+                }
+
+                //Buyer can view farmer and driver profiles
+                if(requestUser.role === "buyer"){
+                    if(user.role === "farmer" || user.role === "driver"){
+                        return res.status(200).json({
+                            success: true,
+                            user
+                        });
+                    }else{
+                        return res.status(403).json({
+                            success: false,
+                            message: "You can only view farmer and driver profiles"
+                        });
+                    }
+                }
+
+                //Driver or farmer can only view their own profile
+                if(requestUser.role === "driver" || requestUser.role === "farmer"){
+                    if(user._id.toString() === requestUser.id){
+                        return res.status(200).json({    //Allow to view their one profile 
+                            success: true,
+                            user
+                        });
+                    }else{  //Dent to view someone else profile
+                        return res.status(403).json({
+                            success: false,
+                            message: "You can only view your own profile"
+                        });
+                    }
+                }
+
+                return res.status(403).json({
+                    success: false,
+                    message: "Access denied"
+                });
+            }
+
+            //Try to find agri officer or admin
+            const officer = await Officer.findById(id).select("-password");
+            if(officer){
+                //Allow Admin to view any profile(agri officer or admin)
+                if(requestUser.role === "admin"){
+                    return res.status(200).json({
+                        success: true,
+                        user: officer
+                    });
+                }
+
+                //Allow agri officer to view their own profile
+                if(requestUser.role === "agriOfficer"){
+                    if(officer._id.toString() === requestUser.id){
+                        return res.status(200).json({
+                            success: true,
+                            user: officer
+                        });
+                    }
+                }
+
+                //Deny all other access to officer profiles
+                return res.status(403).json({
+                    success: false,
+                    message: "You do not have permission to view this profile"
+                });
+            }
+
+            //If user is not found
+            return res.status(404).json({
+                success: false,
+                message: "User not found"
+            });
+        }
+
+        //If ID is not provided, return based on role
+        //only Admin can get all users
+        if(requestUser.role !== 'admin'){
+            return res.status(403).json({
+                success: false,
+                message: "Only admin can view all users"
+            });
+        }
+
+        const users = await User.find().select("-password");
+        const officers = await Officer.find().select("-password");
+
+        return res.status(200).json({
+            success: true,
+            count: users.length + officers.length,
+            users,
+            officers
+        });
+
+    }catch (error){
+        console.log("Error in GetUser:", error);
+        return res.status(500).json({
+            success: false,
+            message: "Failed to get user",
+            error: error.message
+        });
+    }
+}
+
+// Update User profile
+export async function updateUserProfile(req, res) {
+    try {
+        const editUser = await User.findById(req.user.id).select("+password");
+
+        if (!editUser) {
+            return res.status(404).json({
+                success: false,
+                message: "User not found"
+            });
+        }
+
+        const {
+            newEmail,
+            name,
+            nic,
+            phone,
+            currentPassword,
+            newPassword,
+            profilePic,
+            shopName,
+            shopPictures,
+            farmPictures,
+            licenseNumber,
+            vehicleType,
+            numberPlate,
+            vehiclePictues
+        } = req.body;
+
+        //Block disallowed updates
+        if (req.body.address) {
+            return res.status(400).json({
+                success: false,
+                message: "Address cannot be updated"
+            });
+        }
+
+        if(req.body.district){
+            return res.status(400).json({
+                success: false,
+                message: "District cannot be updated"
+            });
+        }
+
+        if(req.body.role){
+            return res.status(400).json({
+                success: false,
+                message: "Role cannot be updated"
+            });
+        }
+
+        //Update general fields
+        
+        // Validate request body
+        if (!name || !email || !role) {
+            return res.status(400).json({
+                success: false,
+                message: "Please provide all required fields"
+            });
+        }
+
+        // Find user and update
+        const user = await User.findByIdAndUpdate(userId, { name, email, role }, { new: true });
+        if (!user) {
+            return res.status(404).json({
+                success: false,
+                message: "User not found"
+            });
+        }
+
+        return res.status(200).json({
+            success: true,
+            user
+        });
+    } catch (error) {
+        console.log("Error in UpdateUserProfile:", error);
+        return res.status(500).json({
+            success: false,
+            message: "Failed to update user profile",
+            error: error.message
+        });
+    }
+}
