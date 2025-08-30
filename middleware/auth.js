@@ -58,3 +58,47 @@ export function adminOnly(req, res, next) {
         message: "Not authorized, admin only"
     });
 }
+
+//Only farmer
+export function farmerOnly(req, res, next) {
+    if (req.user.role === "farmer") {
+        return next();
+    }
+    return res.status(403).json({
+        success: false,
+        message: "Not authorized, farmer only"
+    });
+}
+
+//Only buyers
+export function buyerOnly(req, res, next) {
+    if (req.user.role === "buyer") {
+        return next();
+    }
+    return res.status(403).json({
+        success: false,
+        message: "Not authorized, buyer only"
+    });
+}
+
+//Only drivers
+export function driverOnly(req, res, next) {
+    if (req.user.role === "driver") {
+        return next();
+    }
+    return res.status(403).json({
+        success: false,
+        message: "Not authorized, driver only"
+    });
+}
+
+//Only Agri Officers
+export function officerOnly(req, res, next) {
+    if (req.user.role === "agriOfficer") {
+        return next();
+    }
+    return res.status(403).json({
+        success: false,
+        message: "Not authorized, officer only"
+    });
+}
