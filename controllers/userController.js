@@ -1057,4 +1057,59 @@ export async function getAvailableDrivers(req, res) {
     }
 }
 
+//Delete own accounts for all users
+export async function deleteUser(req, res) {
+    try {
+        const {id} = req.user;
 
+        //Find in user collection
+        let user = await User.findById(id);
+        let isUser = Boolean(user);
+
+        //Find in Officer collection
+        let officer = null;
+        if(!isUser){
+            officer = await Officer.findById(id);
+        }
+
+        //if user not found in both collection
+        if (!isUser && !officer) {
+            return res.status(404).json({
+                success: false,
+                message: "User not found"
+            });
+        }
+
+        //farmer wants to delete their account, need admin approval
+
+        //buyer, driver can delete their account without approval
+        if(isUser && (user.role === "buyer" || user.role === "driver")){
+            user.isBlocked = true;
+            await user.save();
+
+            return res.status(200).json({
+                success: true,
+                message: "Account deleted successfully"
+            });
+        }
+
+        //agri officer and admin can delete their account without approval
+        if(officer){
+            officer.isBlocked = true;
+            await officer.save();
+
+            return res.status(200).json({
+                success: true,
+                message: "Account deleted successfully"
+            });
+        }
+
+    } catch (error) {
+        console.log("Error in deleteOwnAccount:", error);
+        return res.status(500).json({
+            success: false,
+            message: "Failed to delete account",
+            error: error.message
+        });
+    }
+}
