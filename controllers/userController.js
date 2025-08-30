@@ -641,7 +641,7 @@ export async function updateUserProfile(req, res) {
                 });
             }
 
-            const isMatch = await bcrypt.compare(currentPassword, editUser.password);
+            const isMatch = await bcrypt.compare(currentPassword, user.password);
             if (!isMatch) {
                 return res.status(400).json({
                     success: false,
@@ -701,7 +701,7 @@ export async function updateUserProfile(req, res) {
 
             const vehicle = user.driverDetails.vehicles[0];
             if(vehicleType){
-                const validTypes = ['Tuk Tuk', 'Small Truck','Pickup Van', 'Lorry/Truck'];
+                const validTypes = ['Tuk-Tuk', 'Small Truck','Pickup Van', 'Lorry/Truck'];
                 if(!validTypes.includes(vehicleType)){
                     return res.status(400).json({
                         success: false,
