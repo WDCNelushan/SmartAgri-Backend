@@ -106,17 +106,5 @@
     "isTransportProvided": true,
     "images": ["beetroot1.jpg"],
     "state": "NotApprov"
-  },
-  {
-    "cropID": "CROP010",
-    "farmerId": "FARM010",
-    "name": "Cucumber",
-    "vegetableId": "VEG010",
-    "quantity": 110,
-    "harvestDate": "2025-08-30",
-    "expectedPeriod": 6,
-    "isTransportProvided": true,
-    "images": ["cucumber1.jpg", "cucumber2.jpg"],
-    "state": "Approv"
   }
 ]
