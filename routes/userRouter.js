@@ -2,6 +2,7 @@ import express from 'express'
 import { CreateUser, LoginUser, getUser } from '../controllers/userController.js'
 import { authenticateUser, adminOnly } from '../middleware/auth.js';
 
+
 const UserRouter = express.Router();
 
 UserRouter.post("/",CreateUser);
