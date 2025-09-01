@@ -1,0 +1,106 @@
+[
+  {
+    "farmerId": "FARM001",
+    "email": "john.farmer@gmail.com",
+    "name": "John Silva",
+    "nic": "199812345678",
+    "phone": "0771234567",
+    "address": "123, Galle Road, Colombo",
+    "district": "Colombo",
+    "password": "farmer123",
+    "role": "farmer",
+    "profilePic": "https://example.com/profile/john.jpg",
+    "farmPictures": [
+      "https://example.com/farm/john_farm1.jpg",
+      "https://example.com/farm/john_farm2.jpg"
+    ],
+    "status": "approved",
+    "farmSize": "2.5 acres",
+    "farmType": "Vegetable Farm",
+    "experience": "5 years",
+    "certifications": ["Organic Farming Certificate", "Good Agricultural Practices"]
+  },
+  {
+    "farmerId": "FARM002",
+    "email": "mary.perera@gmail.com",
+    "name": "Mary Perera",
+    "nic": "198765432109",
+    "phone": "0712345678",
+    "address": "456, Kandy Road, Gampaha",
+    "district": "Gampaha",
+    "password": "farmer456",
+    "role": "farmer",
+    "profilePic": "https://example.com/profile/mary.jpg",
+    "farmPictures": [
+      "https://example.com/farm/mary_farm1.jpg"
+    ],
+    "status": "pending",
+    "farmSize": "1.8 acres",
+    "farmType": "Mixed Crop Farm",
+    "experience": "3 years",
+    "certifications": ["Basic Agricultural Training"]
+  },
+  {
+    "farmerId": "FARM003",
+    "email": "ravi.fernando@gmail.com",
+    "name": "Ravi Fernando",
+    "nic": "197654321098",
+    "phone": "0723456789",
+    "address": "789, Matara Road, Galle",
+    "district": "Galle",
+    "password": "farmer789",
+    "role": "farmer",
+    "profilePic": "https://example.com/profile/ravi.jpg",
+    "farmPictures": [
+      "https://example.com/farm/ravi_farm1.jpg",
+      "https://example.com/farm/ravi_farm2.jpg",
+      "https://example.com/farm/ravi_farm3.jpg"
+    ],
+    "status": "approved",
+    "farmSize": "4.2 acres",
+    "farmType": "Rice and Vegetable Farm",
+    "experience": "8 years",
+    "certifications": ["Advanced Agricultural Techniques", "Irrigation Management"]
+  },
+  {
+    "farmerId": "FARM004",
+    "email": "nimal.jayasinghe@gmail.com",
+    "name": "Nimal Jayasinghe",
+    "nic": "199987654321",
+    "phone": "0734567890",
+    "address": "321, Anuradhapura Road, Kurunegala",
+    "district": "Kurunegala",
+    "password": "farmer321",
+    "role": "farmer",
+    "profilePic": "https://example.com/profile/nimal.jpg",
+    "farmPictures": [
+      "https://example.com/farm/nimal_farm1.jpg"
+    ],
+    "status": "rejected",
+    "farmSize": "1.2 acres",
+    "farmType": "Vegetable Farm",
+    "experience": "2 years",
+    "certifications": []
+  },
+  {
+    "farmerId": "FARM005",
+    "email": "saman.wickrama@gmail.com",
+    "name": "Saman Wickramasinghe",
+    "nic": "198012345679",
+    "phone": "0745678901",
+    "address": "654, Badulla Road, Kandy",
+    "district": "Kandy",
+    "password": "farmer654",
+    "role": "farmer",
+    "profilePic": "https://example.com/profile/saman.jpg",
+    "farmPictures": [
+      "https://example.com/farm/saman_farm1.jpg",
+      "https://example.com/farm/saman_farm2.jpg"
+    ],
+    "status": "approved",
+    "farmSize": "3.7 acres",
+    "farmType": "Tea and Spice Farm",
+    "experience": "12 years",
+    "certifications": ["Tea Cultivation Expert", "Organic Spice Production"]
+  }
+]
