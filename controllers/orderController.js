@@ -3,6 +3,16 @@ import Order from "../models/order.js";
 export async function createOrder(req, res) {
     try{
 
+      //only buyers can place orders
+      if(req.user.role !== 'buyer'){
+
+        res.status(403).json({
+
+          message : "Only buyers can create orders"
+        })
+        return
+      }
+
       const latestOrder = await Order.find().sort({date : -1}).limit(1)
 
       let orderId;
