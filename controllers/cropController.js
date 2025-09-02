@@ -2,7 +2,13 @@ import Crop from '../models/crops.js';
 
 export async function createCrop(req, res) {
     try{
-        const crop = new Crop(req.body);
+        // Automatically set farmerId from the authenticated user
+        const cropData = {
+            ...req.body,
+            farmerId: req.user.id
+        };
+        
+        const crop = new Crop(cropData);
         await crop.save();
         res.json({
             message:"crop created"
