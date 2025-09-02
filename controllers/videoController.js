@@ -1,4 +1,4 @@
-import VideoContent from '../models/VideoContent.js';
+import VideoContent from '../models/videoContent.js';
 
 export async function createVideo(req, res){
   try {
@@ -22,41 +22,41 @@ export async function createVideo(req, res){
     if (error.code === 11000) {
       return res.status(400).json({ error: 'A video with this title already exists' });
     }
-    res.status(500).json({ error: 'Failed to create video' });
+    res.status(500).json({ message: 'Failed to create video' });
   }
 };
 
 
-export async function getAllVideos(req, res){
-  try {
-    const filter = { status: 'active' };
+// export async function getAllVideos(req, res){
+//   try {
+//     const filter = { status: 'active' };
 
-    // Filter by category
-    if (req.query.category) {
-      filter.category = req.query.category;
-    }
+//     // Filter by category
+//     if (req.query.category) {
+//       filter.category = req.query.category;
+//     }
 
-    // Search by title, description, or tags
-    if (req.query.search) {
-      const searchRegex = new RegExp(req.query.search, 'i');
-      filter.$or = [
-        { title: searchRegex },
-        { description: searchRegex },
-        { tags: searchRegex },
-      ];
-    }
+//     // Search by title, description, or tags
+//     if (req.query.search) {
+//       const searchRegex = new RegExp(req.query.search, 'i');
+//       filter.$or = [
+//         { title: searchRegex },
+//         { description: searchRegex },
+//         { tags: searchRegex },
+//       ];
+//     }
 
-    const videos = await VideoContent.find(filter).sort({ publish_date: -1 });
-    res.json({ 
-        list: videos 
-    });
+//     const videos = await VideoContent.find(filter).sort({ publish_date: -1 });
+//     res.json({ 
+//         list: videos 
+//     });
 
-  } catch (err) {
-    res.status(500).json({
-        message: "error"
-    });
-  }
-};
+//   } catch (err) {
+//     res.status(500).json({
+//         message: "error"
+//     });
+//   }
+// };
 
 export async function updateVideo(req, res){
   try {
@@ -135,5 +135,61 @@ export async function incrementVideoViews(req, res){
     res.json(video);
   } catch (err) {
     res.status(500).json({ error: err.message });
+  }
+};
+
+
+
+export const getAllVideos = async (req, res) => {
+  try {
+    const videos = await VideoContent
+      .find({ status: 'active' })
+      .sort({ publish_date: -1 });
+
+    res.json({ list: videos });
+  } catch (err) {
+    res.status(500).json({ message: 'Error fetching videos' });
+  }
+};
+
+
+export const getVideosByCategory = async (req, res) => {
+  try {
+    const { category } = req.params; // /api/videos/category/:category
+
+    const videos = await VideoContent
+      .find({ 
+        status: 'active', 
+        category: category 
+      })
+      .sort({ publish_date: -1 });
+
+    res.json({ list: videos });
+  } catch (err) {
+    res.status(500).json({ message: 'Error fetching videos by category' });
+  }
+};
+
+
+export const searchVideos = async (req, res) => {
+  try {
+    const { search } = req.params; // /api/videos/search/:q
+
+    const searchRegex = new RegExp(search, 'i');
+
+    const videos = await VideoContent
+      .find({ 
+        status: 'active',
+        $or: [
+          { title: searchRegex },
+          { description: searchRegex },
+          { tags: { $in: [searchRegex] } } // ✅ Fixed: proper tag search
+        ]
+      })
+      .sort({ publish_date: -1 });
+
+    res.json({ list: videos });
+  } catch (err) {
+    res.status(500).json({ message: 'Error searching videos' });
   }
 };

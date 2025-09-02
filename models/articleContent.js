@@ -1,44 +1,43 @@
 import mongoose from 'mongoose';
 
-const videoContentSchema = new mongoose.Schema({
+const articleContentSchema = new mongoose.Schema({
+  
   title: {
     type: String,
     required: true,
     trim: true,
     unique: true,
-    maxlength: 150
+    maxlength: 200
   },
 
   description: {
     type: String,
     required: true,
     trim: true,
-    maxlength: 300
+    maxlength: 1000 // Slightly longer summary
   },
 
-  content_url: {
+  body: {
+    type: String,
+    required: true // Full article content
+  },
+
+  source_url: {
     type: String,
     required: true,
     trim: true
   },
 
-  thumbnail_image: {
+  author: {
     type: String,
-    required: true
+    required: true,
+    trim: true
   },
 
-  category: {
+  department: {
     type: String,
-    enum: [
-      'crop cultivation',
-      'soil & water management',
-      'pest & disease control',
-      'modern farming technologies',
-      'government schemes',
-      'sustainable agriculture',
-      'market access'
-    ],
-    required: true
+    required: false,
+    trim: true
   },
 
   tags: [{
@@ -62,9 +61,10 @@ const videoContentSchema = new mongoose.Schema({
     type: Number,
     default: 0
   }
-}, {timestamps: true // Adds createdAt, updatedAt
+}, {
+  timestamps: true // Adds createdAt, updatedAt
 });
 
-const VideoContent = mongoose.model('VideoContent', videoContentSchema);
+const ArticleContent = mongoose.model('ArticleContent', articleContentSchema);
 
-module.exports = VideoContent;
+export default ArticleContent;

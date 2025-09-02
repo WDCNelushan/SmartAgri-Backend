@@ -1,5 +1,4 @@
-import ArticleContent from '../models/ArticleContent.js';
-
+import ArticleContent from '../models/articleContent.js';
 
 export async function createArticle(req, res){
   try {
