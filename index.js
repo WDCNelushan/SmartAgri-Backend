@@ -4,9 +4,7 @@ import mongoose from 'mongoose';
 import jwt from 'jsonwebtoken';
 import dotenv from 'dotenv';
 import cropRouter from './routes/cropRouter.js';
-import UserRouter from './routes/userRouter.js';
-import OfficerRouter from './routes/officerRouter.js';
-import cors from "cors";
+
 
 dotenv.config();
 
@@ -26,8 +24,7 @@ connection.once("open",()=>{
 app.use(bodyParser.json());
 
 app.use("/api/crops", cropRouter);
-app.use("/api/users",UserRouter);
-app.use("/api/officers",OfficerRouter);
+
 
 app.listen(5000,
     ()=>{
