@@ -33,6 +33,14 @@ const cropSchema = new mongoose.Schema({
         type: Boolean,
         default: false
     },
+    price :{
+        type: Number,
+        required: true
+    },
+    ControlPrice: {
+        type: Number,
+        required: true
+    },
     images: [
         {
             type : String
