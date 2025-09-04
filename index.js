@@ -6,9 +6,13 @@ import dotenv from 'dotenv';
 import cropRouter from './routes/cropRouter.js';
 import UserRouter from './routes/userRouter.js';
 import OfficerRouter from './routes/officerRouter.js';
+import cors from "cors";
+
 dotenv.config();
 
 const app = express();
+
+app.use(cors());
 
 const mongoUrl = process.env.MONGO_DB_URI;
 

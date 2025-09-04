@@ -17,11 +17,6 @@ const cropSchema = new mongoose.Schema({
         type: String,
         required: true
     },
-    vegetableId: {
-        type: String,
-        ref: 'Vegetable',
-        required: true 
-    },
     quantity: {
         type: Number,
         required: true
