@@ -5,9 +5,12 @@ import jwt from 'jsonwebtoken';
 import dotenv from 'dotenv';
 import cropRouter from './routes/cropRouter.js';
 
+
 dotenv.config();
 
 const app = express();
+
+app.use(cors());
 
 const mongoUrl = process.env.MONGO_DB_URI;
 
