@@ -3,6 +3,7 @@ import bodyParser from 'body-parser';
 import mongoose from 'mongoose';
 import jwt from 'jsonwebtoken';
 import dotenv from 'dotenv';
+import cors from 'cors';
 import cropRouter from './routes/cropRouter.js';
 import UserRouter from './routes/userRouter.js';
 import OfficerRouter from './routes/officerRouter.js';
