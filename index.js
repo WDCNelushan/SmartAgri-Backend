@@ -20,6 +20,7 @@ connection.once("open",()=>{
     console.log("Database connected")
 })
 
+app.use(cors());
 app.use(bodyParser.json());
 
 app.use("/api/crops", cropRouter);
