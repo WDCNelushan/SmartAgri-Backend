@@ -12,7 +12,6 @@ import ticketRouter from "./routes/ticketRouter.js";
 import contactUsRouter from "./routes/contactUsRouter.js";
 
 
-
 dotenv.config();
 
 const app = express();
