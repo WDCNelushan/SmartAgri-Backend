@@ -1,15 +1,15 @@
 import express from 'express';
 import {addControlPriceCrops,getControlPricesAllCrops,getControlPricesCropsID,deleteControlPriceCrops,updateControlPriceCrops,searchControlPriceCrops} from "../controllers/ControlPriceController.js";
-import { officerOnly,farmerOnly } from '../middleware/auth.js';
+import { authenticateUser, officerOnly, farmerOnly, } from '../middleware/auth.js';
 
 const addControlPriceRouter  = express.Router();
 
-addControlPriceRouter.post("/",officerOnly, addControlPriceCrops);
-addControlPriceRouter.delete("/:ControlPriceID", officerOnly, deleteControlPriceCrops);
-addControlPriceRouter.put("/:ControlPriceID", officerOnly, updateControlPriceCrops);
-addControlPriceRouter.get("/",officerOnly,farmerOnly, getControlPricesAllCrops);
-addControlPriceRouter.get("/search/:query", officerOnly,farmerOnly, searchControlPriceCrops);
-addControlPriceRouter.get("/:ControlPriceID", officerOnly,farmerOnly, getControlPricesCropsID);
+addControlPriceRouter.post("/", authenticateUser, officerOnly, addControlPriceCrops);
+addControlPriceRouter.get("/", authenticateUser,farmerOnly,  getControlPricesAllCrops);
+addControlPriceRouter.get("/search/:query", authenticateUser, searchControlPriceCrops);
+addControlPriceRouter.get("/:ControlPriceID", authenticateUser, getControlPricesCropsID);
+addControlPriceRouter.delete("/:ControlPriceID", authenticateUser, officerOnly, deleteControlPriceCrops);
+addControlPriceRouter.put("/:ControlPriceID", authenticateUser, officerOnly, updateControlPriceCrops);
 
 
 export default addControlPriceRouter;

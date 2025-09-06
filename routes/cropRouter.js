@@ -5,11 +5,11 @@ import { authenticateUser,farmerOnly} from '../middleware/auth.js';
 const cropRouter = express.Router();
 
 cropRouter.post("/",authenticateUser,farmerOnly,createCrop);
-cropRouter.get("/",authenticateUser, getCrops);
-cropRouter.get('/search/:query',authenticateUser, searchCrops);
+cropRouter.get("/", getCrops);
+cropRouter.get('/search/:query', searchCrops);
 cropRouter.delete("/:cropId",authenticateUser,farmerOnly, deleteCrop);
 cropRouter.put("/:cropId",authenticateUser,farmerOnly, updateCrop);
-cropRouter.get("/:cropId",authenticateUser, getCropById);
+cropRouter.get("/:cropId", getCropById);
 
 export default cropRouter;
 
