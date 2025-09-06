@@ -4,7 +4,7 @@ const contactSchema = new mongoose.Schema({
 
     userId: { // reference to logged-in user
         type: mongoose.Schema.Types.ObjectId,
-        ref: 'User',
+        ref: 'users',
         required: true
     },
 
