@@ -6,10 +6,8 @@ import dotenv from 'dotenv';
 import cropRouter from './routes/cropRouter.js';
 import UserRouter from './routes/userRouter.js';
 import OfficerRouter from './routes/officerRouter.js';
-import reviewRouter from './routes/reviewRouter.js';
-import faqRouter from './routes/faqRouter.js';
-import ticketRouter from "./routes/ticketRouter.js";
-import contactUsRouter from "./routes/contactUsRouter.js";
+import controlprice from './routes/ControlPriceRouter.js';
+
 
 
 dotenv.config();
@@ -30,10 +28,9 @@ app.use(bodyParser.json());
 app.use("/api/crops", cropRouter);
 app.use("/api/users",UserRouter);
 app.use("/api/officers",OfficerRouter);
-app.use("/api/reviews", reviewRouter);
-app.use("/api/faqs", faqRouter);
-app.use("/api/tickets", ticketRouter);
-app.use("/api/contactUs", contactUsRouter)
+app.use("/api/controlprice",controlprice);
+
+
 
 app.listen(5000,
     ()=>{
