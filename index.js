@@ -4,7 +4,6 @@ import mongoose from 'mongoose';
 import jwt from 'jsonwebtoken';
 import dotenv from 'dotenv';
 import cropRouter from './routes/cropRouter.js';
-import cors from 'cors';
 
 
 dotenv.config();
