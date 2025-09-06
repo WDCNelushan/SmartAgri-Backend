@@ -6,7 +6,6 @@ import dotenv from 'dotenv';
 import cropRouter from './routes/cropRouter.js';
 import UserRouter from './routes/userRouter.js';
 import OfficerRouter from './routes/officerRouter.js';
-import addControlPriceRouter from './routes/ControlPriceRouter.js';
 import reviewRouter from './routes/reviewRouter.js';
 import faqRouter from './routes/faqRouter.js';
 import ticketRouter from "./routes/ticketRouter.js";
