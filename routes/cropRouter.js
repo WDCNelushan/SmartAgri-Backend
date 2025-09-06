@@ -9,7 +9,7 @@ cropRouter.get("/", getCrops);
 cropRouter.get('/search/:query', searchCrops);
 cropRouter.delete("/:cropId",authenticateUser,farmerOnly, deleteCrop);
 cropRouter.put("/:cropId",authenticateUser,farmerOnly, updateCrop);
-cropRouter.get("/:cropId",authenticateUser, getCropById);
+cropRouter.get("/:cropId", getCropById);
 
 export default cropRouter;
 
