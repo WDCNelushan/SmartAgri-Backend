@@ -8,8 +8,7 @@ import cors from "cors";
 import UserRouter from './routes/userRouter.js';
 import OfficerRouter from './routes/officerRouter.js';
 import addControlPriceRouter from './routes/ControlPriceRouter.js';
-import videoRouter from './routes/videoRouter.js';
-import articleRouter from './routes/articleRouter.js';
+
 
 
 dotenv.config();
