@@ -9,7 +9,6 @@ import UserRouter from './routes/userRouter.js';
 import OfficerRouter from './routes/officerRouter.js';
 import addControlPriceRouter from './routes/ControlPriceRouter.js';
 
-
 dotenv.config();
 
 const app = express();
