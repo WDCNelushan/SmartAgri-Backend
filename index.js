@@ -4,8 +4,7 @@ import mongoose from 'mongoose';
 import jwt from 'jsonwebtoken';
 import dotenv from 'dotenv';
 import cropRouter from './routes/cropRouter.js';
-import videoRouter from './routes/videoRouter.js';
-import articleRouter from './routes/articleRouter.js';
+
 
 dotenv.config();
 
