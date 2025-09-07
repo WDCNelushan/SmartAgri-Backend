@@ -3,13 +3,13 @@ import bodyParser from 'body-parser';
 import mongoose from 'mongoose';
 import jwt from 'jsonwebtoken';
 import dotenv from 'dotenv';
-import cropRouter from './routes/cropRouter.js';
 import cors from "cors";
+import cropRouter from './routes/cropRouter.js';
 import UserRouter from './routes/userRouter.js';
 import OfficerRouter from './routes/officerRouter.js';
 import addControlPriceRouter from './routes/ControlPriceRouter.js';
-
-
+import videoRouter from './routes/videoRouter.js';
+import articleRouter from './routes/articleRouter.js';
 
 dotenv.config();
 
@@ -29,14 +29,12 @@ connection.once("open",()=>{
 app.use(bodyParser.json());
 
 app.use("/api/crops", cropRouter);
-app.use("/api/users",UserRouter);
-app.use("/api/officers",OfficerRouter);
-app.use("/api/controlprice",addControlPriceRouter);
+app.use("/api/users", UserRouter);
+app.use("/api/officers", OfficerRouter);
+app.use("/api/controlprice", addControlPriceRouter);
+app.use("/api/videos", videoRouter);
+app.use("/api/articles", articleRouter);
 
-
-
-app.listen(5000,
-    ()=>{
-        console.log('Server is running on port 5000')
-    }
-)
+app.listen(5000, () => {
+    console.log('Server is running on port 5000')
+});
