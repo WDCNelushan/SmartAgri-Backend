@@ -8,6 +8,8 @@ import cors from "cors";
 import UserRouter from './routes/userRouter.js';
 import OfficerRouter from './routes/officerRouter.js';
 import addControlPriceRouter from './routes/ControlPriceRouter.js';
+import videoRouter from './routes/videoRouter.js';
+import articleRouter from './routes/articleRouter.js';
 
 
 
@@ -32,6 +34,8 @@ app.use("/api/crops", cropRouter);
 app.use("/api/users",UserRouter);
 app.use("/api/officers",OfficerRouter);
 app.use("/api/controlprice",addControlPriceRouter);
+app.use("/api/videos", videoRouter);
+app.use("/api/articles", articleRouter);
 
 
 
