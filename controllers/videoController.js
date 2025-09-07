@@ -3,7 +3,7 @@ import VideoContent from '../models/videoContent.js';
 export async function createVideo(req, res){
   try {
     // Only agriofficer can create
-    if (req.user !== 'agriofficer') {
+    if (req.user.role !== 'agriOfficer') {
       res.status(403).json({
         message: 'Only Agri Officer can upload tutorial videos'
       })
@@ -29,7 +29,7 @@ export async function createVideo(req, res){
 
 export async function updateVideo(req, res){
   try {
-    if (req.user !== 'agriofficer') {
+    if (req.user.role !== 'agriOfficer') {
       res.status(403).json({
         message: 'Only Agri Officer can update videos'
       })
@@ -62,7 +62,7 @@ export async function updateVideo(req, res){
 export async function deleteVideo(req, res){
   try {
 
-    if (req.user !== 'admin' && req.user !== 'agriofficer') {
+    if (req.user.role !== 'admin' && req.user.role !== 'agriOfficer') {
         res.status(403).json({
         message: 'Only admin or agriofficer can delete videos'
       })
