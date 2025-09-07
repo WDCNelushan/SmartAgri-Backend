@@ -10,7 +10,6 @@ import reviewRouter from './routes/reviewRouter.js';
 import faqRouter from './routes/faqRouter.js';
 import ticketRouter from "./routes/ticketRouter.js";
 import contactUsRouter from "./routes/contactUsRouter.js";
-import cors from "cors";
 dotenv.config();
 
 const app = express();
