@@ -35,9 +35,7 @@ const videoContentSchema = new mongoose.Schema({
       'soil & water management',
       'pest & disease control',
       'modern farming technologies',
-      'government schemes',
-      'sustainable agriculture',
-      'market access'
+      'sustainable agriculture'
     ],
     required: true
   },

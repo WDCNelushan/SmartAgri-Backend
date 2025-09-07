@@ -34,12 +34,6 @@ const articleContentSchema = new mongoose.Schema({
     trim: true
   },
 
-  department: {
-    type: String,
-    required: false,
-    trim: true
-  },
-
   tags: [{
     type: String,
     lowercase: true,

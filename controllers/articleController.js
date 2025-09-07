@@ -2,7 +2,7 @@ import ArticleContent from '../models/articleContent.js';
 
 export async function createArticle(req, res){
   try {
-    if (!req.user || req.user.role !== 'agriofficer') {
+    if (req.user  == 'agriofficer') {
       res.status(403).json({
         message: 'Only Agri Officer can publish government articles',
       })
@@ -30,27 +30,56 @@ export async function createArticle(req, res){
 };
 
 
-export const getAllArticles = async (req, res) => {
+export async function getAllArticles(req, res){
   try {
-    const filter = { status: 'active' };
-
-    if (req.query.search) {
-      const searchRegex = new RegExp(req.query.search, 'i');
-      filter.$or = [
-        { title: searchRegex },
-        { description: searchRegex },
-        { body: searchRegex },
-        { tags: searchRegex },
-        { author: searchRegex },
-      ];
-    }
-
-    const articles = await ArticleContent.find(filter).sort({ publish_date: -1 });
-    res.json({ list: articles });
+    const articles = await ArticleContent
+      .find({ status: 'active' })
+      .sort({ publish_date: -1 });
+    
+    res.json({ 
+      list: articles 
+    });
 
   } catch (err) {
     res.status(500).json({ 
-        error: err.message 
+      error: err.message 
+    });
+  }
+};
+
+export async function searchArticles(req, res){
+  try {
+    const { name } = req.params;
+    
+    if (!name || name.trim() === '') {
+      return res.status(400).json({ 
+        message: 'Search term is required' 
+      });
+    }
+
+    const searchRegex = new RegExp(search, 'i');
+    
+    const articles = await ArticleContent
+      .find({
+        status: 'active',
+        $or: [
+          { title: searchRegex },
+          { description: searchRegex },
+          { body: searchRegex },
+          { tags: searchRegex },
+          { author: searchRegex },
+        ]
+      })
+      .sort({ publish_date: -1 });
+
+    res.json({ 
+      list: articles,
+      searchTerm: name,
+      resultsCount: articles.length
+    });
+  } catch (err) {
+    res.status(500).json({ 
+      error: err.message 
     });
   }
 };
