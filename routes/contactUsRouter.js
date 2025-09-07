@@ -1,5 +1,5 @@
-import express from 'express';
-import { createContact, getContacts, getContactById, deleteContact } from '../controllers/contactUsController.js';
+import express from "express";
+import { createContact, getContacts, getContactById, deleteContact } from "../controllers/contactUsController.js";
 
 const contactUsRouter = express.Router();
 
