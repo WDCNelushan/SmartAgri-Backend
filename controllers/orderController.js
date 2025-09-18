@@ -3,6 +3,18 @@ import Order from "../models/order.js";
 export async function createOrder(req, res) {
     try{
 
+      //only buyers can place orders
+      if(req.user.role !== 'buyer'){
+
+        res.status(403).json({
+
+          message : "Only buyers can create orders"
+        })
+        return
+      }
+
+
+// Generate orderId
       const latestOrder = await Order.find().sort({date : -1}).limit(1)
 
       let orderId;
@@ -34,24 +46,6 @@ export async function createOrder(req, res) {
           message : "Order created successfully"
         })
 
-        /*const newProductArray = []
-
-        for(let i = 0; i < newOrderData.orderedItems.length; i++){
-
-          const product = await Crop.findOne({cropID : newOrderData.orderedItems[i].cropID})
-
-          if(product == null){
-
-            res.json({ message : "Crop with ID "+newOrderData.orderedItems[i].cropID+" not found"})
-            return
-          }
-
-          newProductArray[i] = {
-
-            name : product.name,
-            quantity : product.quantity,
-            image : product.images[0]
-          }*/
         }catch(error){
         res.status(500).json({
   
@@ -158,3 +152,32 @@ export async function deleteOrder(req, res) {
     });
   }
 }
+
+// Search orders by any word in orderId, email, status, address, phone, or orderedItems.name
+export async function searchOrders(req, res) {
+  try {
+    const { keyword } = req.params;
+
+    
+    const orders = await Order.find({
+      $or: [
+        { orderId: { $regex: keyword, $options: "i" } },
+        { email: { $regex: keyword, $options: "i" } },
+        { status: { $regex: keyword, $options: "i" } },
+        { address: { $regex: keyword, $options: "i" } },
+        { phone: { $regex: keyword, $options: "i" } },
+        { "orderedItems.name": { $regex: keyword, $options: "i" } }
+      ]
+    });
+
+    res.status(200).json({ results: orders });
+  } catch (error) {
+    res.status(500).json({
+      message: "Order not found",
+      error: error.message
+    });
+  }
+}
+
+
+
