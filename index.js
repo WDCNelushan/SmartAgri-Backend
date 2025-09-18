@@ -4,13 +4,23 @@ import mongoose from 'mongoose';
 import jwt from 'jsonwebtoken';
 import dotenv from 'dotenv';
 import cropRouter from './routes/cropRouter.js';
+
+import cors from "cors";
+import UserRouter from './routes/userRouter.js';
+import OfficerRouter from './routes/officerRouter.js';
+import addControlPriceRouter from './routes/ControlPriceRouter.js';
+import videoRouter from './routes/videoRouter.js';
+import articleRouter from './routes/articleRouter.js';
 import orderRouter from './routes/orderRouter.js';
 import UserRouter from './routes/userRouter.js';
+
 
 
 dotenv.config();
 
 const app = express();
+
+app.use(cors());
 
 const mongoUrl = process.env.MONGO_DB_URI;
 
@@ -24,8 +34,15 @@ connection.once("open",()=>{
 app.use(bodyParser.json());
 
 app.use("/api/crops", cropRouter);
+
+app.use("/api/users",UserRouter);
+app.use("/api/officers",OfficerRouter);
+app.use("/api/controlprice",addControlPriceRouter);
+app.use("/api/videos", videoRouter);
+app.use("/api/articles", articleRouter);
 app.use("/api/users", UserRouter);
 app.use("/api/orders",orderRouter);
+
 
 
 

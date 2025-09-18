@@ -4,7 +4,6 @@ const cropSchema = new mongoose.Schema({
   
     cropID :{
         type: String,
-        required: true,
         unique: true
     },
     
@@ -16,11 +15,6 @@ const cropSchema = new mongoose.Schema({
     name: {
         type: String,
         required: true
-    },
-    vegetableId: {
-        type: String,
-        ref: 'Vegetable',
-        required: true 
     },
     quantity: {
         type: Number,
@@ -38,18 +32,48 @@ const cropSchema = new mongoose.Schema({
         type: Boolean,
         default: false
     },
-    images: [
+    price :{
+        type: Number,
+        required: true
+    },
+    ControlPrice: {
+        type: Number,
+        required: true
+    },
+    main_image: [
         {
             type : String
         }
     ],
+    additional_images: [
+        {
+            type : String
+        }
+    ],
+    description: {
+        type: String,
+        required: true
+    },
     state:  {
         type: String,
         enum: ['NotApprov', 'Approv', 'reject'],
         default: 'NotApprov'
     }
 
+});
 
+// Auto-generate cropID before saving
+cropSchema.pre('save', async function(next) {
+    if (!this.cropID) {
+        try {
+            // Get the current count of crops to generate unique ID
+            const count = await mongoose.model('Crop').countDocuments();
+            this.cropID = `CROP${String(count + 1).padStart(4, '0')}`;
+        } catch (error) {
+            return next(error);
+        }
+    }
+    next();
 });
 
 const Crop = mongoose.model("Crop", cropSchema);

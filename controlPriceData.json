@@ -1,0 +1,92 @@
+[
+    {
+        "ControlPriceCropName": "Rice",
+        "ControlPriceID": "CP001",
+        "ControlPrice": 150.50,
+        "ControlPriceCropImage": "https://images.unsplash.com/photo-1536304993881-ff6e9eefa2a6?w=400"
+    },
+    {
+        "ControlPriceCropName": "Wheat",
+        "ControlPriceID": "CP002",
+        "ControlPrice": 120.75,
+        "ControlPriceCropImage": "https://images.unsplash.com/photo-1574323347407-f5e1ad6d020b?w=400"
+    },
+    {
+        "ControlPriceCropName": "Corn",
+        "ControlPriceID": "CP003",
+        "ControlPrice": 95.25,
+        "ControlPriceCropImage": "https://images.unsplash.com/photo-1551754655-cd27e38d2076?w=400"
+    },
+    {
+        "ControlPriceCropName": "Tomato",
+        "ControlPriceID": "CP004",
+        "ControlPrice": 85.00,
+        "ControlPriceCropImage": "https://images.unsplash.com/photo-1546470427-e9e1b34a5b05?w=400"
+    },
+    {
+        "ControlPriceCropName": "Potato",
+        "ControlPriceID": "CP005",
+        "ControlPrice": 65.30,
+        "ControlPriceCropImage": "https://images.unsplash.com/photo-1518977676601-b53f82aba655?w=400"
+    },
+    {
+        "ControlPriceCropName": "Onion",
+        "ControlPriceID": "CP006",
+        "ControlPrice": 75.40,
+        "ControlPriceCropImage": "https://images.unsplash.com/photo-1508747703725-719777637510?w=400"
+    },
+    {
+        "ControlPriceCropName": "Carrot",
+        "ControlPriceID": "CP007",
+        "ControlPrice": 90.15,
+        "ControlPriceCropImage": "https://images.unsplash.com/photo-1445282768818-728615cc910a?w=400"
+    },
+    {
+        "ControlPriceCropName": "Cabbage",
+        "ControlPriceID": "CP008",
+        "ControlPrice": 55.60,
+        "ControlPriceCropImage": "https://images.unsplash.com/photo-1594282486552-05b4d80fbb9f?w=400"
+    },
+    {
+        "ControlPriceCropName": "Lettuce",
+        "ControlPriceID": "CP009",
+        "ControlPrice": 68.20,
+        "ControlPriceCropImage": "https://images.unsplash.com/photo-1622206151226-18ca2c9ab4a1?w=400"
+    },
+    {
+        "ControlPriceCropName": "Spinach",
+        "ControlPriceID": "CP010",
+        "ControlPrice": 72.35,
+        "ControlPriceCropImage": "https://images.unsplash.com/photo-1576045057995-568f588f82fb?w=400"
+    },
+    {
+        "ControlPriceCropName": "Broccoli",
+        "ControlPriceID": "CP011",
+        "ControlPrice": 98.80,
+        "ControlPriceCropImage": "https://images.unsplash.com/photo-1459411621453-7b03977f4bfc?w=400"
+    },
+    {
+        "ControlPriceCropName": "Cauliflower",
+        "ControlPriceID": "CP012",
+        "ControlPrice": 89.45,
+        "ControlPriceCropImage": "https://images.unsplash.com/photo-1568584711271-946d85b24be1?w=400"
+    },
+    {
+        "ControlPriceCropName": "Green Beans",
+        "ControlPriceID": "CP013",
+        "ControlPrice": 105.60,
+        "ControlPriceCropImage": "https://images.unsplash.com/photo-1506806732259-39c2d0268443?w=400"
+    },
+    {
+        "ControlPriceCropName": "Bell Pepper",
+        "ControlPriceID": "CP014",
+        "ControlPrice": 125.75,
+        "ControlPriceCropImage": "https://images.unsplash.com/photo-1525607551316-4a8e512d2718?w=400"
+    },
+    {
+        "ControlPriceCropName": "Cucumber",
+        "ControlPriceID": "CP015",
+        "ControlPrice": 58.90,
+        "ControlPriceCropImage": "https://images.unsplash.com/photo-1449300079323-02e209d9d3a6?w=400"
+    }
+]
