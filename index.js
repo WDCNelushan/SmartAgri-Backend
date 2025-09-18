@@ -12,7 +12,6 @@ import addControlPriceRouter from './routes/ControlPriceRouter.js';
 import videoRouter from './routes/videoRouter.js';
 import articleRouter from './routes/articleRouter.js';
 import orderRouter from './routes/orderRouter.js';
-import UserRouter from './routes/userRouter.js';
 
 
 
@@ -34,7 +33,6 @@ connection.once("open",()=>{
 app.use(bodyParser.json());
 
 app.use("/api/crops", cropRouter);
-
 app.use("/api/users",UserRouter);
 app.use("/api/officers",OfficerRouter);
 app.use("/api/controlprice",addControlPriceRouter);
