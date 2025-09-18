@@ -9,24 +9,73 @@ export async function createFAQ(req, res){
             message: "FAQ created successfully"
         });
     } catch(error){
-        res.status (400).json({
+        res.status(400).json({
             message: error.message
         });
     }
 }
 
-//Get all FAQs
-export async function getFAQs(req, res){
-    try {
-        const faqList = await FAQ.find();
-        res.json({
-            list: faqList
-        });
-    } catch(error){
-        res.status(400).json({
-            message:error.message
-        });
+// ✅ Get ALL FAQs (no search)
+// export async function getAFAQs(req, res) {
+//   try {
+//     const faqList = await FAQ.find({});
+//     res.json(faqList);
+//   } catch (error) {
+//     res.status(500).json({
+//       message: error.message
+//     });
+//   }
+// }
+// controllers/faqController.js
+
+// ✅ Unified handler — handles both /api/faqs and /api/faqs?search=term
+export async function getFAQs(req, res) {
+  try {
+    const { search } = req.query;
+    let query = {};
+
+    if (search) {
+      query = {
+        $or: [
+          { question: { $regex: search, $options: 'i' } },
+          { answer: { $regex: search, $options: 'i' } }
+        ]
+      };
     }
+
+    const faqList = await FAQ.find(query);
+    res.json(faqList);
+  } catch (error) {
+    res.status(500).json({ message: error.message });
+  }
+}
+
+
+// ✅ Search FAQs only (requires search term)
+export async function searchFAQs(req, res) {
+  try {
+    const { search } = req.query;
+
+    if (!search || typeof search !== 'string' || search.trim() === '') {
+      return res.status(400).json({
+        message: "Search term is required"
+      });
+    }
+
+    const query = {
+      $or: [
+        { question: { $regex: search, $options: 'i' } },
+        { answer: { $regex: search, $options: 'i' } }
+      ]
+    };
+
+    const faqList = await FAQ.find(query);
+    res.json(faqList);
+  } catch (error) {
+    res.status(500).json({
+      message: error.message
+    });
+  }
 }
 
 //Get FAQ by ID
@@ -34,26 +83,26 @@ export async function getFAQById(req, res){
     try{
         const faq = await FAQ.findById(req.params.faqId);
         if(!faq){
-            return res.json({message: "FAQ not found"
+            return res.status(404).json({
+                message: "FAQ not found"
             });
         }
-        res.json({faq});
+        res.json(faq);
     } catch(error){
         res.status(400).json({
-            messge: error.message
+            message: error.message
         });
     }
 }
 
 //Update FAQ
-export async function updateFAQ(req,res){
+export async function updateFAQ(req, res){
     try{
-        awaitFAQ.updateOne({_id: req.params.faqId}, req.body);
+        await FAQ.updateOne({_id: req.params.faqId}, req.body);
         res.json({message: "FAQ updated successfully"});
-
-    }catch(error){
+    } catch(error){
         res.status(400).json({
-            messgae: error.message
+            message: error.message
         });
     }
 }
@@ -61,12 +110,11 @@ export async function updateFAQ(req,res){
 //Delete FAQ
 export async function deleteFAQ(req, res){
     try{
-        await FAQ.deleteOne({_id:req.params.faqId});
-        res.json({message: "FAQ deleted successfull"});
+        await FAQ.deleteOne({_id: req.params.faqId});
+        res.json({message: "FAQ deleted successfully"});
     } catch(error){
-        res.status(400),json({
+        res.status(400).json({
             message: error.message
         });
     }
 }
-
