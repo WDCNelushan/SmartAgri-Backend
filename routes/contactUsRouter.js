@@ -1,11 +1,13 @@
 import express from "express";
-import { createContact, getContacts, getContactById, deleteContact } from "../controllers/contactUsController.js";
+import { createContact, getContacts, getContactById, deleteContact, replyToContact  } from "../controllers/contactUsController.js";
+import { authenticateUser} from '../middleware/auth.js';
 
 const contactUsRouter = express.Router();
 
-contactUsRouter.post("/",createContact);
-contactUsRouter.get("/", getContacts);
-contactUsRouter.get("/target/:targetId", getContactById);
-contactUsRouter.delete("/:reviewId", deleteContact);
+contactUsRouter.post("/", authenticateUser, createContact);
+contactUsRouter.get("/", authenticateUser, getContacts);
+contactUsRouter.get("/target/:targetId", authenticateUser, getContactById);
+contactUsRouter.put("/:contactId/reply", authenticateUser, replyToContact);
+contactUsRouter.delete("/:contactId", authenticateUser, deleteContact);
 
 export default contactUsRouter;
