@@ -51,7 +51,16 @@ const officerSchema = mongoose.Schema({
         type: String,
         required: true,
         enum: ['agriOfficer','admin']
-    }
+    },
+
+    resetPasswordToken:{
+        type: String
+    },
+
+    resetPasswordExpires: {
+        type: Date
+    },
+
 });
 
 const Officer = mongoose.model('officers',officerSchema);

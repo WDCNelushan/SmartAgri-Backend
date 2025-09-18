@@ -353,6 +353,183 @@ export async function LoginUser(req,res){
     }
 }
 
+//Forgot Password
+export async function forgotPassword(req, res) {
+    try {
+        const { email } = req.body;
+
+        if (!email) {
+            return res.status(400).json({
+                success: false,
+                message: 'Email is required'
+            });
+        }
+
+        //Validate email format
+        const emailFormat = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+        if(!emailFormat.test(email)){
+            return res.status(400).json({
+                success: false,
+                message: "Please provide a valid email address"
+            });
+        }
+
+        let user = null;
+        let isOfficer = false;
+
+        //Try to find in User collection
+        user = await User.findOne({email: email});
+
+        if(!user){
+            //Try to find in Officer collection
+            user = await Officer.findOne({email: email});
+
+            if(!user){
+                return res.status(200).json({
+                    success: true,
+                    message: 'If your email is registered, you will receive a password reset link.'
+                });
+            }
+
+            isOfficer = true;
+        }
+
+        //Generate reset token
+        const resetToken = jwt.sign({
+            id: user._id,
+            email: user.email, 
+            isOfficer },process.env.SECRET,
+            { expiresIn: '1h' } // expires in 1 hour
+        );
+
+         // Hash and store token in DB
+        const hashedToken = await bcrypt.hash(resetToken, 10);
+        const expiresAt = Date.now() + 3600000; // 1 hour
+
+        if (isOfficer) {
+            user.resetPasswordToken = hashedToken;
+            user.resetPasswordExpires = expiresAt;
+            await user.save();
+        } else {
+            user.resetPasswordToken = hashedToken;
+            user.resetPasswordExpires = expiresAt;
+            await user.save();
+        }
+
+        const resetUrl = `${process.env.FRONTEND_URL}/reset-password?token=${resetToken}`;
+        console.log('Password Reset Link (for testing):');
+        console.log(resetUrl);
+
+        // Simulate email sent
+        res.status(200).json({
+        success: true,
+        message: 'If your email is registered, you will receive a password reset link.',
+        token: resetToken
+        });
+
+    } catch (error) {
+        console.log("Forgot Password Error:", error);
+        res.status(500).json({
+            success: false,
+            message: "Something went wrong",
+            error: error.message
+        });
+    }
+}
+
+//Reset Password
+export async function resetPassword(req, res) {
+    try {
+        const { token, newPassword } = req.body;
+
+        if (!token || !newPassword) {
+            return res.status(400).json({
+                success: false,
+                message: 'Token and new password are required'
+            });
+        }
+
+        if (newPassword.length < 6) {
+            return res.status(400).json({
+                success: false,
+                message: 'Password must be at least 6 characters long'
+            });
+        }
+
+        let decoded;
+        try {
+            decoded = jwt.verify(token, process.env.SECRET);
+        } catch (err) {
+            return res.status(400).json({
+                success: false,
+                message: 'Invalid or expired token'
+            });
+        }
+
+        const { id, email, isOfficer } = decoded;
+
+        let user;
+        if (isOfficer) {
+            user = await Officer.findById(id);
+        } else {
+            user = await User.findById(id);
+        }
+
+        if (!user || user.email !== email) {
+            return res.status(400).json({
+                success: false,
+                message: 'Invalid token'
+            });
+        }
+
+         // Ensure token hasn't been used or expired
+        if (!user.resetPasswordToken) {
+            return res.status(400).json({
+                success: false,
+                message: 'Invalid or already used token'
+            });
+        }
+
+        if (Date.now() > user.resetPasswordExpires) {
+            return res.status(400).json({
+                success: false,
+                message: 'Token has expired'
+            });
+        }
+
+        // Compare provided token with stored hash
+        const isValid = await bcrypt.compare(token, user.resetPasswordToken);
+            if (!isValid) {
+                return res.status(400).json({
+                    success: false,
+                    message: 'Invalid or expired token'
+                });
+            }
+
+        // Hash new password
+        user.password = await bcrypt.hash(newPassword, 10);
+
+        // Clear reset token
+        user.resetPasswordToken = undefined;
+        user.resetPasswordExpires = undefined;
+
+        await user.save();
+
+        res.status(200).json({
+            success: true,
+            message: 'Password has been reset successfully'
+        });
+
+    } catch (error) {
+        console.error('Error in resetPassword:', error);
+        res.status(500).json({
+            success: false,
+            message: 'Failed to reset password'
+        });
+    }
+
+}
+
 //get user 
 export async function getUser(req, res) {
     try {
