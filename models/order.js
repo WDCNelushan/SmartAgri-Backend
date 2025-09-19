@@ -13,23 +13,15 @@ const orderSchema = mongoose.Schema({
         required : true
     },
     orderedItems : [
-
         {
-            name : {
-                type : String,
-                required : true
+            cropId: {
+                type: String,
+                required: true,
+                ref: 'Crop'
             },
-            price : {
-                type : Number,
-                required : true
-            },
-            quantity : {
-                type : Number,
-                required : true
-            },
-            image : {
-                type : String,
-                required : true
+            quantity: {
+                type: Number,
+                required: true
             }
         }
     ],
