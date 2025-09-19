@@ -8,7 +8,8 @@ reviewRouter.post("/", authenticateUser, createReview);
 reviewRouter.get("/", getAllReviews);
 reviewRouter.get("/target/:targetType", getReviewsByTarget);
 reviewRouter.get("/target/:targetType/:targetId", getReviewsByTarget);
-reviewRouter.put("/:reviewId", updateReview);
-reviewRouter.delete("/:reviewId", deleteReview);
+// reviewRouter.put("/:reviewId", updateReview);
+reviewRouter.put("/:reviewId", authenticateUser, updateReview);
+reviewRouter.delete("/:reviewId", authenticateUser, deleteReview);
 
 export default reviewRouter;
