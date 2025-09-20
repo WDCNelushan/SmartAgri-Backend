@@ -29,8 +29,10 @@ const officerSchema = mongoose.Schema({
     },
     district: {
         type: String,
-        required: true,
-        enum: districts
+        enum: districts,
+        required: function() {
+            return this.role === 'agriOfficer';
+        }
     },
     password:{
         type: String,
@@ -49,7 +51,16 @@ const officerSchema = mongoose.Schema({
         type: String,
         required: true,
         enum: ['agriOfficer','admin']
-    }
+    },
+
+    resetPasswordToken:{
+        type: String
+    },
+
+    resetPasswordExpires: {
+        type: Date
+    },
+
 });
 
 const Officer = mongoose.model('officers',officerSchema);

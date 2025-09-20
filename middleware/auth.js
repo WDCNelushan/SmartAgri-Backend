@@ -93,7 +93,7 @@ export function driverOnly(req, res, next) {
 }
 
 //Only Agri Officers
-export function officerOnly(req, res, next) {
+export function agriOfficerOnly(req, res, next) {
     if (req.user.role === "agriOfficer") {
         return next();
     }
