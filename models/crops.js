@@ -12,6 +12,10 @@ const cropSchema = new mongoose.Schema({
         ref: 'Farmer',
         required: true 
     },
+    farmerName: {
+        type: String,
+        required: true
+    },
     name: {
         type: String,
         required: true

@@ -6,6 +6,13 @@ export async function createCrop(req, res) {
         // Automatically set farmerId from the authenticated user's MongoDB ObjectID
         const farmerId = req.user._id || req.user.id;
         
+        // Validate that we have the farmer's name
+        if (!req.user.name) {
+            return res.status(400).json({
+                message: "Farmer name is required but not found in user data"
+            });
+        }
+        
         let mainImageUrl = null;
         let additionalImageUrls = [];
 
@@ -28,6 +35,7 @@ export async function createCrop(req, res) {
         const cropData = {
             ...req.body,
             farmerId: farmerId,
+            farmerName: req.user.name, // Add farmer's name from authenticated user
             main_image: mainImageUrl,
             additional_images: additionalImageUrls
         };
@@ -39,6 +47,7 @@ export async function createCrop(req, res) {
             message: "Crop created successfully",
             cropId: crop.cropID,
             farmerId: crop.farmerId,
+            farmerName: crop.farmerName,
             mainImageUrl: mainImageUrl,
             additionalImages: additionalImageUrls,
             crop: crop
