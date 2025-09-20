@@ -7,7 +7,6 @@ import cors from 'cors';
 import cropRouter from './routes/cropRouter.js';
 import UserRouter from './routes/userRouter.js';
 import OfficerRouter from './routes/officerRouter.js';
-import cors from 'cors';
 
 dotenv.config();
 
