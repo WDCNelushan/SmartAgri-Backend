@@ -2,6 +2,7 @@ import express from 'express'
 import { CreateUser, LoginUser, blockUser, deleteUser, forgotPassword, getAvailableDrivers, getPendingFarmers, getUser, resetPassword, unblockUser, updateFarmerStatus, updateUserProfile, verifyEmail } from '../controllers/userController.js'
 import { authenticateUser, adminOnly, agriOfficerOnly, buyerOnly } from '../middleware/auth.js';
 
+
 const UserRouter = express.Router();
 
 UserRouter.post("/",CreateUser);

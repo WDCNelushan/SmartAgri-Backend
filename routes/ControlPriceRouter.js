@@ -1,12 +1,17 @@
 import express from 'express';
-// Import controller functions when they are implemented
-// import { controlPriceFunction } from '../controllers/ControlPriceController.js';
 
-const ControlPriceRouter = express.Router();
+import {addControlPriceCrops,getControlPricesAllCrops,getControlPricesCropsID,deleteControlPriceCrops,updateControlPriceCrops,searchControlPriceCrops} from "../controllers/ControlPriceController.js";
+import { authenticateUser, officerOnly, farmerOnly, } from '../middleware/auth.js';
 
-// Add your control price routes here
-// Example:
-// ControlPriceRouter.post("/", controlPriceFunction);
-// ControlPriceRouter.get("/", getControlPrices);
+const addControlPriceRouter  = express.Router();
 
-export default ControlPriceRouter;
+addControlPriceRouter.post("/", authenticateUser, officerOnly, addControlPriceCrops);
+addControlPriceRouter.get("/", authenticateUser,farmerOnly,  getControlPricesAllCrops);
+addControlPriceRouter.get("/search/:query", authenticateUser, searchControlPriceCrops);
+addControlPriceRouter.get("/:ControlPriceID", authenticateUser, getControlPricesCropsID);
+addControlPriceRouter.delete("/:ControlPriceID", authenticateUser, officerOnly, deleteControlPriceCrops);
+addControlPriceRouter.put("/:ControlPriceID", authenticateUser, officerOnly, updateControlPriceCrops);
+
+
+export default addControlPriceRouter;
+
