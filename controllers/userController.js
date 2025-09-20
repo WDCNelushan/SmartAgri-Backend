@@ -4,6 +4,7 @@ import bcrypt from 'bcrypt';
 import jwt from 'jsonwebtoken';
 import dotenv from 'dotenv';
 import mongoose from "mongoose";
+import azureUserBlobService from "../services/azureUserBlobService.js";
 dotenv.config();
 
 //Register a new user(Farmer,Buyer,Driver)
@@ -1286,6 +1287,337 @@ export async function deleteUser(req, res) {
         return res.status(500).json({
             success: false,
             message: "Failed to delete account",
+            error: error.message
+        });
+    }
+}
+
+// Upload user profile picture
+export async function uploadUserProfilePicture(req, res) {
+    try {
+        const { userId } = req.params;
+        
+        if (!req.file) {
+            return res.status(400).json({
+                success: false,
+                message: "No file provided"
+            });
+        }
+
+        // Upload to Azure
+        const uploadResult = await azureUserBlobService.uploadUserProfilePicture(req.file, userId);
+        
+        // Update user profile with the new image URL
+        const user = await User.findById(userId);
+        if (!user) {
+            // Clean up uploaded file if user not found
+            await azureUserBlobService.deleteFile(uploadResult.fileName);
+            return res.status(404).json({
+                success: false,
+                message: "User not found"
+            });
+        }
+
+        user.profilePictureUrl = uploadResult.url;
+        await user.save();
+
+        return res.status(200).json({
+            success: true,
+            message: "Profile picture uploaded successfully",
+            data: {
+                url: uploadResult.url,
+                fileName: uploadResult.fileName
+            }
+        });
+
+    } catch (error) {
+        console.error("Error uploading profile picture:", error);
+        return res.status(500).json({
+            success: false,
+            message: "Failed to upload profile picture",
+            error: error.message
+        });
+    }
+}
+
+// Upload shop pictures for buyers
+export async function uploadShopPictures(req, res) {
+    try {
+        const { userId } = req.params;
+        
+        if (!req.files || req.files.length === 0) {
+            return res.status(400).json({
+                success: false,
+                message: "No files provided"
+            });
+        }
+
+        // Upload to Azure
+        const uploadResults = await azureUserBlobService.uploadShopPictures(req.files, userId);
+        
+        // Update user with new shop picture URLs
+        const user = await User.findById(userId);
+        if (!user) {
+            // Clean up uploaded files if user not found
+            const fileNames = uploadResults.map(result => result.fileName);
+            await azureUserBlobService.deleteMultipleFiles(fileNames);
+            return res.status(404).json({
+                success: false,
+                message: "User not found"
+            });
+        }
+
+        if (!user.buyerDetails) {
+            user.buyerDetails = {};
+        }
+
+        const newUrls = uploadResults.map(result => result.url);
+        user.buyerDetails.shopPictures = user.buyerDetails.shopPictures 
+            ? [...user.buyerDetails.shopPictures, ...newUrls]
+            : newUrls;
+            
+        await user.save();
+
+        return res.status(200).json({
+            success: true,
+            message: "Shop pictures uploaded successfully",
+            data: {
+                urls: newUrls,
+                totalImages: user.buyerDetails.shopPictures.length
+            }
+        });
+
+    } catch (error) {
+        console.error("Error uploading shop pictures:", error);
+        return res.status(500).json({
+            success: false,
+            message: "Failed to upload shop pictures",
+            error: error.message
+        });
+    }
+}
+
+// Upload farm pictures for farmers
+export async function uploadFarmPictures(req, res) {
+    try {
+        const { userId } = req.params;
+        
+        if (!req.files || req.files.length === 0) {
+            return res.status(400).json({
+                success: false,
+                message: "No files provided"
+            });
+        }
+
+        // Upload to Azure
+        const uploadResults = await azureUserBlobService.uploadFarmPictures(req.files, userId);
+        
+        // Update user with new farm picture URLs
+        const user = await User.findById(userId);
+        if (!user) {
+            // Clean up uploaded files if user not found
+            const fileNames = uploadResults.map(result => result.fileName);
+            await azureUserBlobService.deleteMultipleFiles(fileNames);
+            return res.status(404).json({
+                success: false,
+                message: "User not found"
+            });
+        }
+
+        if (!user.farmerDetails) {
+            user.farmerDetails = {};
+        }
+
+        const newUrls = uploadResults.map(result => result.url);
+        user.farmerDetails.farmPictures = user.farmerDetails.farmPictures 
+            ? [...user.farmerDetails.farmPictures, ...newUrls]
+            : newUrls;
+            
+        await user.save();
+
+        return res.status(200).json({
+            success: true,
+            message: "Farm pictures uploaded successfully",
+            data: {
+                urls: newUrls,
+                totalImages: user.farmerDetails.farmPictures.length
+            }
+        });
+
+    } catch (error) {
+        console.error("Error uploading farm pictures:", error);
+        return res.status(500).json({
+            success: false,
+            message: "Failed to upload farm pictures",
+            error: error.message
+        });
+    }
+}
+
+// Upload vehicle pictures for drivers
+export async function uploadVehiclePictures(req, res) {
+    try {
+        const { userId } = req.params;
+        
+        if (!req.files || req.files.length === 0) {
+            return res.status(400).json({
+                success: false,
+                message: "No files provided"
+            });
+        }
+
+        // Upload to Azure
+        const uploadResults = await azureUserBlobService.uploadVehiclePictures(req.files, userId);
+        
+        // Update user with new vehicle picture URLs
+        const user = await User.findById(userId);
+        if (!user) {
+            // Clean up uploaded files if user not found
+            const fileNames = uploadResults.map(result => result.fileName);
+            await azureUserBlobService.deleteMultipleFiles(fileNames);
+            return res.status(404).json({
+                success: false,
+                message: "User not found"
+            });
+        }
+
+        if (!user.driverDetails) {
+            user.driverDetails = {};
+        }
+
+        const newUrls = uploadResults.map(result => result.url);
+        user.driverDetails.vehiclePictures = user.driverDetails.vehiclePictures 
+            ? [...user.driverDetails.vehiclePictures, ...newUrls]
+            : newUrls;
+            
+        await user.save();
+
+        return res.status(200).json({
+            success: true,
+            message: "Vehicle pictures uploaded successfully",
+            data: {
+                urls: newUrls,
+                totalImages: user.driverDetails.vehiclePictures.length
+            }
+        });
+
+    } catch (error) {
+        console.error("Error uploading vehicle pictures:", error);
+        return res.status(500).json({
+            success: false,
+            message: "Failed to upload vehicle pictures",
+            error: error.message
+        });
+    }
+}
+
+// Upload user documents
+export async function uploadUserDocuments(req, res) {
+    try {
+        const { userId } = req.params;
+        
+        if (!req.files || req.files.length === 0) {
+            return res.status(400).json({
+                success: false,
+                message: "No files provided"
+            });
+        }
+
+        // Upload to Azure
+        const uploadResults = await azureUserBlobService.uploadUserDocuments(req.files, userId);
+        
+        // Update user with new document URLs
+        const user = await User.findById(userId);
+        if (!user) {
+            // Clean up uploaded files if user not found
+            const fileNames = uploadResults.map(result => result.fileName);
+            await azureUserBlobService.deleteMultipleFiles(fileNames);
+            return res.status(404).json({
+                success: false,
+                message: "User not found"
+            });
+        }
+
+        const newUrls = uploadResults.map(result => result.url);
+        user.documents = user.documents 
+            ? [...user.documents, ...newUrls]
+            : newUrls;
+            
+        await user.save();
+
+        return res.status(200).json({
+            success: true,
+            message: "Documents uploaded successfully",
+            data: {
+                urls: newUrls,
+                totalDocuments: user.documents.length
+            }
+        });
+
+    } catch (error) {
+        console.error("Error uploading documents:", error);
+        return res.status(500).json({
+            success: false,
+            message: "Failed to upload documents",
+            error: error.message
+        });
+    }
+}
+
+// Delete user files from Azure
+export async function deleteUserFiles(req, res) {
+    try {
+        const { userId } = req.params;
+        const { fileUrls, folderType } = req.body;
+
+        if (!fileUrls || !Array.isArray(fileUrls) || fileUrls.length === 0) {
+            return res.status(400).json({
+                success: false,
+                message: "File URLs array is required"
+            });
+        }
+
+        // Extract file names from URLs
+        const fileNames = fileUrls.map(url => azureUserBlobService.extractBlobNameFromUrl(url));
+        
+        // Delete files from Azure
+        await azureUserBlobService.deleteMultipleFiles(fileNames);
+        
+        // Update user record to remove the URLs
+        const user = await User.findById(userId);
+        if (user) {
+            if (folderType === 'profile') {
+                user.profilePictureUrl = null;
+            } else if (folderType === 'shop' && user.buyerDetails) {
+                user.buyerDetails.shopPictures = user.buyerDetails.shopPictures.filter(
+                    url => !fileUrls.includes(url)
+                );
+            } else if (folderType === 'farm' && user.farmerDetails) {
+                user.farmerDetails.farmPictures = user.farmerDetails.farmPictures.filter(
+                    url => !fileUrls.includes(url)
+                );
+            } else if (folderType === 'vehicle' && user.driverDetails) {
+                user.driverDetails.vehiclePictures = user.driverDetails.vehiclePictures.filter(
+                    url => !fileUrls.includes(url)
+                );
+            } else if (folderType === 'documents') {
+                user.documents = user.documents.filter(
+                    url => !fileUrls.includes(url)
+                );
+            }
+            await user.save();
+        }
+
+        return res.status(200).json({
+            success: true,
+            message: "Files deleted successfully"
+        });
+
+    } catch (error) {
+        console.error("Error deleting user files:", error);
+        return res.status(500).json({
+            success: false,
+            message: "Failed to delete files",
             error: error.message
         });
     }
