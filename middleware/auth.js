@@ -102,3 +102,14 @@ export function officerOnly(req, res, next) {
         message: "Not authorized, officer only"
     });
 }
+
+
+export function adminOrOfficer(req, res, next) {
+    if (req.user.role === "admin" || req.user.role === "agriOfficer") {
+        return next();
+    }
+    return res.status(403).json({
+        success: false,
+        message: "Not authorized, admin or officer only"
+    });
+}
