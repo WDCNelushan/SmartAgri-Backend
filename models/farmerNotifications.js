@@ -3,8 +3,7 @@ import mongoose from "mongoose";
 const farmerNotificationSchema = new mongoose.Schema({
     notification_id: {
         type: String,
-        unique: true,
-        required: true
+        unique: true
     },
     farmer_id: {
         type: String,
