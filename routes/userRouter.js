@@ -10,7 +10,7 @@ UserRouter.post("/",CreateUser);
 UserRouter.post("/login",LoginUser);
 UserRouter.post("/forgot-password", forgotPassword);
 UserRouter.post("/reset-password", resetPassword); 
-UserRouter.get("/:id", authenticateUser, getUser); //get user by id
+UserRouter.get("/:id",  getUser); //get user by id
 UserRouter.get("/", authenticateUser, adminOnly, getUser); //get all users (admin only)
 UserRouter.patch("/profile", authenticateUser, updateUserProfile);
 UserRouter.patch("/verify-email", verifyEmail); 

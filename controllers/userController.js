@@ -550,6 +550,11 @@ export async function getUser(req, res) {
             //Try to find farmer, buyer or driver
             let user = await User.findById(id).select("-password");
             if(user){
+                console.log("=== GET USER DEBUG ===");
+                console.log("User ID:", id);
+                console.log("User profilePic:", user.profilePic);
+                console.log("=== END DEBUG ===");
+                
                 //User can view their own profile
                 if(user._id.toString() === requestUser.id){
                     return res.status(200).json({
@@ -1297,6 +1302,14 @@ export async function uploadUserProfilePicture(req, res) {
     try {
         const { userId } = req.params;
         
+        console.log("=== PROFILE PICTURE UPLOAD DEBUG ===");
+        console.log("User ID:", userId);
+        console.log("File info:", req.file ? {
+            originalname: req.file.originalname,
+            mimetype: req.file.mimetype,
+            size: req.file.size
+        } : "No file");
+        
         if (!req.file) {
             return res.status(400).json({
                 success: false,
@@ -1304,12 +1317,16 @@ export async function uploadUserProfilePicture(req, res) {
             });
         }
 
+        console.log("Starting Azure upload...");
         // Upload to Azure
         const uploadResult = await azureUserBlobService.uploadUserProfilePicture(req.file, userId);
+        console.log("Azure upload result:", uploadResult);
         
         // Update user profile with the new image URL
+        console.log("Finding user in database...");
         const user = await User.findById(userId);
         if (!user) {
+            console.log("User not found, cleaning up uploaded file");
             // Clean up uploaded file if user not found
             await azureUserBlobService.deleteFile(uploadResult.fileName);
             return res.status(404).json({
@@ -1318,15 +1335,22 @@ export async function uploadUserProfilePicture(req, res) {
             });
         }
 
-        user.profilePictureUrl = uploadResult.url;
-        await user.save();
+        console.log("User found, current profilePic:", user.profilePic);
+        console.log("Updating profilePic to:", uploadResult.url);
+        
+        user.profilePic = uploadResult.url;
+        const savedUser = await user.save();
+        
+        console.log("User saved, new profilePic:", savedUser.profilePic);
+        console.log("=== UPLOAD COMPLETE ===");
 
         return res.status(200).json({
             success: true,
             message: "Profile picture uploaded successfully",
             data: {
                 url: uploadResult.url,
-                fileName: uploadResult.fileName
+                fileName: uploadResult.fileName,
+                userProfilePic: savedUser.profilePic // Include this for verification
             }
         });
 
@@ -1587,7 +1611,7 @@ export async function deleteUserFiles(req, res) {
         const user = await User.findById(userId);
         if (user) {
             if (folderType === 'profile') {
-                user.profilePictureUrl = null;
+                user.profilePic = "https://uxwing.com/wp-content/themes/uxwing/download/peoples-avatars/user-profile-icon.png";
             } else if (folderType === 'shop' && user.buyerDetails) {
                 user.buyerDetails.shopPictures = user.buyerDetails.shopPictures.filter(
                     url => !fileUrls.includes(url)
