@@ -1,6 +1,6 @@
 import express from "express";
 import { createAlert, getAlerts, updateAlert, deleteAlert } from "../controllers/weatherController.js";
-import { adminOnly, officerOnly, authenticateUser, adminOrOfficer } from '../middleware/auth.js';
+import { adminOnly, agriOfficerOnly, authenticateUser, adminOrOfficer } from '../middleware/auth.js';
 
 const weatherAlertsRoutes = express.Router();
 

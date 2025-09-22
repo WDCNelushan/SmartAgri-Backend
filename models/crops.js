@@ -12,6 +12,10 @@ const cropSchema = new mongoose.Schema({
         ref: 'Farmer',
         required: true 
     },
+    farmerName: {
+        type: String,
+        required: true
+    },
     name: {
         type: String,
         required: true
@@ -40,14 +44,13 @@ const cropSchema = new mongoose.Schema({
         type: Number,
         required: true
     },
-    main_image: [
-        {
-            type : String
-        }
-    ],
+    main_image: {
+        type: String, // Azure blob URL for main image
+        default: null
+    },
     additional_images: [
         {
-            type : String
+            type: String // Azure blob URLs for additional images
         }
     ],
     description: {
