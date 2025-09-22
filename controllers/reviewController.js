@@ -78,11 +78,14 @@ export async function createReview(req, res) {
 // Get all reviews
 export async function getAllReviews(req, res) {
   try {
-    const reviewList = await Review.find();
+    const reviewList = await Review.find()
+    .populate("reviewer", " name email role profilePic")
+    .populate("targetId", "name email role");
     res.json({
       list: reviewList,
     });
   } catch (error) {
+     console.error("GET ALL REVIEWS ERROR:", error);
     res.status(400).json({
       message: error.message,
     });
@@ -104,7 +107,8 @@ export async function getReviewsByTarget(req, res) {
 
    try {
     const reviews = await Review.find(filter)
-    .populate("reviewer", "_id name email role profilePic") // 👈 USE AWAIT
+    .populate("reviewer", "_id name email role profilePic")
+    .populate('targetId', 'name email role') // 👈 USE AWAIT
     .lean();
     // OR: const reviews = await Review.find(filter).exec();
 

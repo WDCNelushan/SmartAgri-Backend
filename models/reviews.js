@@ -21,7 +21,7 @@ const reviewSchema = new mongoose.Schema({
 
     targetId: {
     type: mongoose.Schema.Types.ObjectId,
-    refPath: "targetType",
+    ref: 'users',
     required: function() {
         return this.targetType !== "system"; // only required for farmer/driver
     }
