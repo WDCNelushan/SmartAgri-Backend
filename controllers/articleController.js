@@ -2,7 +2,7 @@ import ArticleContent from '../models/articleContent.js';
 
 export async function createArticle(req, res){
   try {
-    if (req.user  == 'agriofficer') {
+    if (req.user  == 'agriOfficer') {
       res.status(403).json({
         message: 'Only Agri Officer can publish government articles',
       })
@@ -87,10 +87,11 @@ export async function searchArticles(req, res){
 
 export async function updateArticle(req, res){
   try {
-    if (!req.user || req.user.role !== 'agriofficer') {
-      return res.status(403).json({
+    if ( req.user.role !== 'agriOfficer') {
+      res.status(403).json({
         message: 'Only Agri Officer can update articles',
       });
+      return 
     }
 
     const article = await ArticleContent.findById(req.params.id);
@@ -116,13 +117,6 @@ export async function updateArticle(req, res){
 
 export async function deleteArticle(req, res){
   try {
-
-    if (req.user !== 'admin' && req.user !== 'agriofficer') {
-       res.status(403).json({
-        message: 'Only admin or agriofficer can delete articles',
-      })
-      return
-    }
 
     const article = await ArticleContent.findById(req.params.id);
     if (!article) {
@@ -156,3 +150,16 @@ export const incrementArticleViews = async (req, res) => {
     res.status(500).json({ error: err.message });
   }
 };
+
+//getArticleById function
+export async function getArticleById(req, res) {
+  try {
+    const article = await ArticleContent.findById(req.params.id);
+    if (!article) {
+      return res.status(404).json({ message: 'Article not found' });
+    }
+    res.json(article);
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+}

@@ -11,7 +11,8 @@ import OfficerRouter from './routes/officerRouter.js';
 import addControlPriceRouter from './routes/ControlPriceRouter.js';
 import videoRouter from './routes/videoRouter.js';
 import articleRouter from './routes/articleRouter.js';
-
+import tipRouter from './routes/tipRouter.js';
+import weatherAlertsRoutes from "./routes/weatherAlertsRouter.js";
 
 
 
@@ -39,7 +40,8 @@ app.use("/api/officers",OfficerRouter);
 app.use("/api/controlprice",addControlPriceRouter);
 app.use("/api/videos", videoRouter);
 app.use("/api/articles", articleRouter);
-
+app.use("/api/tips", tipRouter);
+app.use("/api/weatherAlerts", weatherAlertsRoutes);
 
 
 
