@@ -27,6 +27,20 @@ export async function createVideo(req, res){
 };
 
 
+
+export async function getVideoById(req, res) {
+  try {
+    const video = await VideoContent.findById(req.params.id);
+    if (!video) {
+      return res.status(404).json({ message: 'Video not found' });
+    }
+    res.json(video);
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+}
+
+
 export async function updateVideo(req, res){
   try {
     if (req.user.role !== 'agriOfficer') {
@@ -61,13 +75,6 @@ export async function updateVideo(req, res){
 
 export async function deleteVideo(req, res){
   try {
-
-    if (req.user.role !== 'admin' && req.user.role !== 'agriOfficer') {
-        res.status(403).json({
-        message: 'Only admin or agriofficer can delete videos'
-      })
-      return 
-    }
 
     const video = await VideoContent.findById(req.params.id);
     if (!video) {
@@ -113,6 +120,7 @@ export async function getAllVideos(req, res){
   try {
     const videos = await VideoContent
       .find({ status: 'active' })
+      .select('_id title')    // only return id and title
       .sort({ publish_date: -1 });
 
     res.json({ 
@@ -150,6 +158,17 @@ export async function getVideosByCategory(req, res){
     res.status(500).json({ message: 'Error fetching videos by category' });
   }
 };
+
+//take categories
+export async function getVideoCategories(req, res) {
+  try {
+    const categories = await VideoContent.distinct("category", { status: "active" });
+    res.json({ list: categories });
+  } catch (err) {
+    res.status(500).json({ message: "Error fetching categories" });
+  }
+}
+
 
 
 export async function searchVideos(req, res){
