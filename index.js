@@ -11,7 +11,6 @@ import reviewRouter from './routes/reviewRouter.js';
 import faqRouter from './routes/faqRouter.js';
 import ticketRouter from "./routes/ticketRouter.js";
 import contactUsRouter from "./routes/contactUsRouter.js";
-import cors from "cors";
 import addControlPriceRouter from './routes/ControlPriceRouter.js';
 import videoRouter from './routes/videoRouter.js';
 import articleRouter from './routes/articleRouter.js';

@@ -1246,6 +1246,9 @@ export async function getFarmers(req, res) {
         return res.status(500).json({
             success: false,
             message: "Failed to get farmers",
+        });
+    }
+}
 
 //Get available drivers
 export async function getAvailableDrivers(req, res) {
