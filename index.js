@@ -13,6 +13,7 @@ import videoRouter from './routes/videoRouter.js';
 import articleRouter from './routes/articleRouter.js';
 import orderRouter from './routes/orderRouter.js';
 import notificationRouter from './routes/notificationRouter.js';
+import driverRouter from './routes/driverRouter.js';
 
 
 dotenv.config();
@@ -39,6 +40,7 @@ app.use("/api/officers",OfficerRouter);
 app.use("/api/controlprice",addControlPriceRouter);
 app.use("/api/videos", videoRouter);
 app.use("/api/notifications", notificationRouter);
+app.use("/api/drivers", driverRouter);
 app.use("/api/articles", articleRouter);
 app.use("/api/users", UserRouter);
 app.use("/api/orders",orderRouter);
