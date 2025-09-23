@@ -1,4 +1,5 @@
 import Officer from "../models/officers.js";
+import User from "../models/users.js";
 import bcrypt from 'bcrypt';
 
 //Register a new agri officer or another admin (Admin only)
@@ -17,7 +18,7 @@ export async function CreateOfficer(req,res){
     
 
         // Validate common fields
-        if(!email || !name || !nic || !phone || !district || !password || !role){
+        if(!email || !name || !nic || !phone  || !password || !role){
             return res.status(400).json({
                 success: false,
                 message: "All fields are required"
@@ -187,8 +188,6 @@ export async function updateOfficerProfile(req, res) {
             nic,
             profilePic,
             district: newDistrict,
-            currentPassword,
-            newPassword,
             newEmail
         } = req.body;
 
@@ -286,33 +285,6 @@ export async function updateOfficerProfile(req, res) {
             officer.profilePic = profilePic;
         }
 
-        //Update Password
-        if (newPassword) {
-            if (!currentPassword) {
-                return res.status(400).json({
-                    success: false,
-                    message: "Current password is required to change password"
-                });
-            }
-
-            if(newPassword.length < 6) {
-                return res.status(400).json({
-                    success: false,
-                    message: "New password must be at least 6 characters long"
-                });
-            }
-
-            const isMatch = await bcrypt.compare(currentPassword, officer.password);
-            if (!isMatch) {
-                return res.status(400).json({
-                    success: false,
-                    message: "Current password is incorrect"
-                });
-            }
-
-            officer.password = await bcrypt.hash(newPassword, 10);
-        }
-
         //Update District (agri officers only)
         if(newDistrict !== undefined){
             const validDistricts = [
@@ -405,4 +377,81 @@ export async function verifyEmail(req, res) {
             error: error.message
         });
     }
+}
+
+
+/*Get Inactive users (last two years)
+export async function getInactiveUsers(req, res) {
+  try {
+    const twoYearsAgo = new Date();
+    twoYearsAgo.setFullYear(twoYearsAgo.getFullYear() - 2);
+
+    // Find users who haven't logged in for 2+ years AND are not already blocked
+    const inactiveUsers = await User.find({
+      lastLogin: { $lt: twoYearsAgo },
+      isBlocked: false
+    }).select('-password');
+
+    const inactiveOfficers = await Officer.find({
+      lastLogin: { $lt: twoYearsAgo },
+      isBlocked: false
+    }).select('-password');
+
+    res.json({
+      success: true,
+      count: inactiveUsers.length + inactiveOfficers.length,
+      users: inactiveUsers,
+      officers: inactiveOfficers
+    });
+
+  } catch (error) {
+    console.error("Error fetching inactive users:", error);
+    res.status(500).json({
+      success: false,
+      message: "Failed to fetch inactive users"
+    });
+  }
+}*/
+
+export async function getInactiveUsers(req, res) {
+  try {
+    // 🕒 For DEMO: Use 2 hours instead of 2 years
+    const testMode = true; // Set to false in production
+    const cutoffDate = new Date();
+
+    if (testMode) {
+      cutoffDate.setHours(cutoffDate.getHours() - 1); // 1 hours ago
+      console.log("🧪 Test Mode: Finding users inactive for more than 2 hours");
+    } else {
+      cutoffDate.setFullYear(cutoffDate.getFullYear() - 2); // Production: 2 years
+      console.log("📅 Production Mode: Finding users inactive for more than 2 years");
+    }
+
+    const inactiveUsers = await User.find({
+      lastLogin: { $lt: cutoffDate },
+      isBlocked: false
+    }).select('-password');
+
+    const inactiveOfficers = await Officer.find({
+      lastLogin: { $lt: cutoffDate },
+      isBlocked: false
+    }).select('-password');
+
+    console.log(`🔍 Found ${inactiveUsers.length} inactive users and ${inactiveOfficers.length} inactive officers`);
+
+    res.json({
+      success: true,
+      count: inactiveUsers.length + inactiveOfficers.length,
+      users: inactiveUsers,
+      officers: inactiveOfficers,
+      testMode // Helpful for frontend to show "Test Mode"
+    });
+
+  } catch (error) {
+    console.error("Error fetching inactive users:", error);
+    res.status(500).json({
+      success: false,
+      message: "Failed to fetch inactive users"
+    });
+  }
 }
