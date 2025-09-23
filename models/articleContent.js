@@ -22,9 +22,23 @@ const articleContentSchema = new mongoose.Schema({
     required: true // Full article content
   },
 
-  source_url: {
+  image: {
+    type: String, 
+    default: null,
+    validate: {
+      validator: function(value) {
+        if (!value) return true; // Allow null/empty values
+        // Validate Azure blob URL format
+        const azureUrlPattern = /^https:\/\/.*\.blob\.core\.windows\.net\/awareness\/articles\/.*\.(jpg|jpeg|png|gif|webp)$/i;
+        return azureUrlPattern.test(value);
+      },
+      message: 'Image must be a valid Azure blob URL from the awareness container articles folder'
+    }
+  },
+
+  image_filename: {
     type: String,
-    required: true,
+    default: null,
     trim: true
   },
 
