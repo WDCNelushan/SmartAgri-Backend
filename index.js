@@ -16,6 +16,7 @@ import videoRouter from './routes/videoRouter.js';
 import articleRouter from './routes/articleRouter.js';
 import tipRouter from './routes/tipRouter.js';
 import aboutUsRouter from './routes/aboutUsRouter.js';
+
 dotenv.config();
 
 const app = express();
@@ -38,11 +39,11 @@ app.use(bodyParser.json());
 app.use("/api/crops", cropRouter);
 app.use("/api/users",UserRouter);
 app.use("/api/officers",OfficerRouter);
+app.use("/api/controlprice",ControlPriceRouter);
 app.use("/api/reviews", reviewRouter);
 app.use("/api/faqs", faqRouter);
 app.use("/api/tickets", ticketRouter);
 app.use("/api/contactUs", contactUsRouter)
-
 app.use("/api/controlprice",addControlPriceRouter);
 app.use("/api/videos", videoRouter);
 app.use("/api/articles", articleRouter);

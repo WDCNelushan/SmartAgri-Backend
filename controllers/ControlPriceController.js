@@ -3,6 +3,7 @@ import azureControlPriceBlobService from "../services/azureControlPriceBlobServi
 
 export const addControlPriceCrops = async (req, res) => {
     try {
+
         let cropImageUrl = null;
 
         // Handle crop image upload if file is provided
@@ -39,33 +40,37 @@ export const addControlPriceCrops = async (req, res) => {
 }
 
 
+
 export const getControlPricesAllCrops = async (req, res) => {
-    
-    ControlPrice.find()
-    .then((controlPrices) => {
+    try {
+        const controlPrices = await ControlPrice.find();
         res.json(controlPrices);
-    })
-    .catch((err) => {
-        res.status(500).json(
-            {message: "Error fetching control prices", error: err.message}
-        )
-    });
-}
+    } catch (err) {
+        res.status(500).json({
+            message: "Error fetching control prices", 
+            error: err.message
+        });
+    }
+};
 
 export const getControlPricesCropsID = async (req, res) => {
-    let ControlPriceID = req.params.ControlPriceID;
-
-    try{
+    try {
+        const ControlPriceID = req.params.ControlPriceID;
         const controlPrice = await ControlPrice.findOne({ ControlPriceID: ControlPriceID });
-        if(controlPrice){
+        
+        if (controlPrice) {
             res.json(controlPrice);
         } else {
             res.status(404).json({ message: "Control Price not found" });
         }
     } catch (error) {
-        res.status(500).json({ message: "Error fetching control price", error: error.message });
+        res.status(500).json({ 
+            message: "Error fetching control price", 
+            error: error.message 
+        });
     }
-}
+};
+
 
 export async function deleteControlPriceCrops(req, res) {
     try {
@@ -161,10 +166,11 @@ export async function updateControlPriceCrops(req, res) {
     }
 }
 
-export async function searchControlPriceCrops(req, res) {
-    const searchQuery = req.params.query;
-    
+
+export const searchControlPriceCrops = async (req, res) => {
     try {
+        const searchQuery = req.params.query;
+        
         // Validate search query
         if (!searchQuery || searchQuery.trim() === '') {
             return res.status(400).json({
@@ -182,12 +188,13 @@ export async function searchControlPriceCrops(req, res) {
         res.json({
             message: "Search completed successfully",
             count: results.length,
-            list: results
+            data: results
         });
 
     } catch (error) {
         res.status(500).json({
-            message: error.message
+            message: "Error searching control prices",
+            error: error.message
         });
     }
-}
+};
