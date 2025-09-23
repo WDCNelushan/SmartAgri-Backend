@@ -2,36 +2,21 @@ import Crop from '../models/crops.js';
 import azureBlobService from '../services/azureBlobService.js';
 
 export async function createCrop(req, res) {
-    try{
-        // Automatically set farmerId from the authenticated user's MongoDB ObjectID
-        const cropData = {
-            ...req.body,
-            farmerId: req.user._id || req.user.id  // Use MongoDB ObjectID as farmerId
-        };
-        
-        const crop = new Crop(cropData);
-        await crop.save();
-        res.json({
-            message: "crop created",
-            cropId: crop.cropID,
-            farmerId: crop.farmerId
-        })
-    } catch (error) {
-        res.status(400).json({
-            message: error.message
-        });
-    }
-}
-
-export async function createCropWithImages(req, res) {
     try {
         // Automatically set farmerId from the authenticated user's MongoDB ObjectID
         const farmerId = req.user._id || req.user.id;
         
+        // Validate that we have the farmer's name
+        if (!req.user.name) {
+            return res.status(400).json({
+                message: "Farmer name is required but not found in user data"
+            });
+        }
+        
         let mainImageUrl = null;
         let additionalImageUrls = [];
 
-        // Handle main image upload
+        // Handle main image upload if files are provided
         if (req.files && req.files.main_image && req.files.main_image[0]) {
             const mainImageFile = req.files.main_image[0];
             const folderPath = `crops/${new Date().getFullYear()}/${new Date().getMonth() + 1}`;
@@ -39,7 +24,7 @@ export async function createCropWithImages(req, res) {
             mainImageUrl = uploadResult.url;
         }
 
-        // Handle additional images upload
+        // Handle additional images upload if files are provided
         if (req.files && req.files.additional_images) {
             const folderPath = `crops/${new Date().getFullYear()}/${new Date().getMonth() + 1}`;
             const uploadResults = await azureBlobService.uploadMultipleFiles(req.files.additional_images, folderPath);
@@ -50,6 +35,7 @@ export async function createCropWithImages(req, res) {
         const cropData = {
             ...req.body,
             farmerId: farmerId,
+            farmerName: req.user.name, // Add farmer's name from authenticated user
             main_image: mainImageUrl,
             additional_images: additionalImageUrls
         };
@@ -58,15 +44,16 @@ export async function createCropWithImages(req, res) {
         await crop.save();
         
         res.status(201).json({
-            message: "Crop created successfully with images",
+            message: "Crop created successfully",
             cropId: crop.cropID,
             farmerId: crop.farmerId,
+            farmerName: crop.farmerName,
             mainImageUrl: mainImageUrl,
             additionalImages: additionalImageUrls,
             crop: crop
         });
     } catch (error) {
-        console.error("Error creating crop with images:", error);
+        console.error("Error creating crop:", error);
         res.status(400).json({
             message: error.message
         });
@@ -98,7 +85,10 @@ export async function deleteCrop(req, res) {
        }
        
        // Verify that the authenticated user owns this crop (using MongoDB ObjectID)
-       if (crop.farmerId !== (req.user._id || req.user.id)) {
+       const currentUserId = String(req.user._id || req.user.id);
+       const cropOwnerId = String(crop.farmerId);
+       
+       if (cropOwnerId !== currentUserId) {
            return res.status(403).json({
                message: "You can only delete your own crops"
            });
@@ -144,38 +134,6 @@ export async function deleteCrop(req, res) {
 
 export async function updateCrop(req, res) {
     const cropId = req.params.cropId;
-    const updateData = req.body;
-
-    try {
-        // Find the crop first to verify ownership
-        const crop = await Crop.findOne({cropID: cropId});
-        
-        if (!crop) {
-            return res.status(404).json({
-                message: "Crop not found"
-            });
-        }
-        
-        // Verify that the authenticated user owns this crop (using MongoDB ObjectID)
-        if (crop.farmerId !== (req.user._id || req.user.id)) {
-            return res.status(403).json({
-                message: "You can only update your own crops"
-            });
-        }
-        
-        await Crop.updateOne({cropID: cropId}, updateData);
-        res.json({
-            message: "Crop updated successfully"
-        });
-    } catch (error) {
-        res.status(400).json({
-            message: error.message
-        });
-    }
-}
-
-export async function updateCropWithImages(req, res) {
-    const cropId = req.params.cropId;
     
     try {
         // Find the crop first to verify ownership
@@ -188,7 +146,10 @@ export async function updateCropWithImages(req, res) {
         }
         
         // Verify that the authenticated user owns this crop
-        if (existingCrop.farmerId !== (req.user._id || req.user.id)) {
+        const currentUserId = String(req.user._id || req.user.id);
+        const cropOwnerId = String(existingCrop.farmerId);
+        
+        if (cropOwnerId !== currentUserId) {
             return res.status(403).json({
                 message: "You can only update your own crops"
             });
@@ -196,7 +157,7 @@ export async function updateCropWithImages(req, res) {
 
         let updateData = { ...req.body };
         
-        // Handle main image upload
+        // Handle main image upload if files are provided
         if (req.files && req.files.main_image && req.files.main_image[0]) {
             // Delete old main image if it exists
             if (existingCrop.main_image) {
@@ -215,7 +176,7 @@ export async function updateCropWithImages(req, res) {
             updateData.main_image = uploadResult.url;
         }
 
-        // Handle additional images upload
+        // Handle additional images upload if files are provided
         if (req.files && req.files.additional_images) {
             // Delete old additional images if they exist
             if (existingCrop.additional_images && existingCrop.additional_images.length > 0) {
@@ -243,11 +204,11 @@ export async function updateCropWithImages(req, res) {
         );
         
         res.json({
-            message: "Crop updated successfully with images",
+            message: "Crop updated successfully",
             crop: updatedCrop
         });
     } catch (error) {
-        console.error("Error updating crop with images:", error);
+        console.error("Error updating crop:", error);
         res.status(400).json({
             message: error.message
         });
@@ -287,21 +248,112 @@ export async function searchCrops(req, res) {
             });
         }
 
-        const crops = await Crop.find({
+        // Create advanced search criteria
+        const searchCriteria = {
             $or: [
+                // Search by crop name
                 { name: { $regex: searchQuery, $options: 'i' } },
-                { cropID: { $regex: searchQuery, $options: 'i' } },
-                { state: { $regex: searchQuery, $options: 'i' } }
+                // Search by farmer name
+                { farmerName: { $regex: searchQuery, $options: 'i' } },
+                // Search by crop state/status
+                { state: { $regex: searchQuery, $options: 'i' } },
+                // Search by description
+                { description: { $regex: searchQuery, $options: 'i' } }
             ]
+        };
+
+        // If the search query is a number, also search by price ranges and quantity
+        if (!isNaN(searchQuery)) {
+            const numericQuery = parseFloat(searchQuery);
+            searchCriteria.$or.push(
+                // Search by exact price
+                { price: numericQuery },
+                // Search by exact control price
+                { ControlPrice: numericQuery },
+                // Search by exact quantity
+                { quantity: numericQuery },
+                // Search by price range (±10% of searched value)
+                { 
+                    price: {
+                        $gte: numericQuery * 0.9,
+                        $lte: numericQuery * 1.1
+                    }
+                },
+                // Search by control price range (±10% of searched value)
+                { 
+                    ControlPrice: {
+                        $gte: numericQuery * 0.9,
+                        $lte: numericQuery * 1.1
+                    }
+                }
+            );
+        }
+
+        // Execute the search with sorting (most recent first)
+        const crops = await Crop.find(searchCriteria)
+            .sort({ _id: -1 }) // Sort by creation time (newest first)
+            .lean(); // Use lean() for better performance
+
+        // Group results by search relevance
+        const results = {
+            exactMatches: [],
+            partialMatches: [],
+            numericMatches: []
+        };
+
+        const lowerSearchQuery = searchQuery.toLowerCase();
+
+        crops.forEach(crop => {
+            // Check for exact matches
+            if (
+                crop.name?.toLowerCase() === lowerSearchQuery ||
+                crop.farmerName?.toLowerCase() === lowerSearchQuery ||
+                crop.state?.toLowerCase() === lowerSearchQuery
+            ) {
+                results.exactMatches.push(crop);
+            }
+            // Check for numeric matches
+            else if (!isNaN(searchQuery) && (
+                crop.price === parseFloat(searchQuery) ||
+                crop.ControlPrice === parseFloat(searchQuery) ||
+                crop.quantity === parseFloat(searchQuery)
+            )) {
+                results.numericMatches.push(crop);
+            }
+            // Otherwise, it's a partial match
+            else {
+                results.partialMatches.push(crop);
+            }
         });
 
+        // Combine results with exact matches first
+        const sortedResults = [
+            ...results.exactMatches,
+            ...results.numericMatches,
+            ...results.partialMatches
+        ];
+
         res.json({
-            message: "Search completed successfully",
-            count: crops.length,
-            list: crops
+            message: "Advanced search completed successfully",
+            searchQuery: searchQuery,
+            totalCount: crops.length,
+            exactMatches: results.exactMatches.length,
+            partialMatches: results.partialMatches.length,
+            numericMatches: results.numericMatches.length,
+            searchFields: [
+                "Crop Name",
+                "Farmer Name",
+                "State/Status",
+                "Description",
+                "Price",
+                "Control Price",
+                "Quantity"
+            ],
+            list: sortedResults
         });
 
     } catch (error) {
+        console.error("Error in advanced search:", error);
         res.status(500).json({
             message: error.message
         });
@@ -340,4 +392,120 @@ export async function getOwnCrop(req, res) {
         });
     }
     
+}
+
+export async function advancedSearchCrops(req, res) {
+    try {
+        const {
+            name,
+            farmerName,
+            farmerId,
+            state,
+            minPrice,
+            maxPrice,
+            minQuantity,
+            maxQuantity,
+            harvestDateFrom,
+            harvestDateTo,
+            isTransportProvided,
+            sortBy = 'createdAt',
+            sortOrder = 'desc',
+            page = 1,
+            limit = 10
+        } = req.query;
+
+        // Build search criteria object
+        let searchCriteria = {};
+
+        // Text-based searches (case insensitive)
+        if (name) {
+            searchCriteria.name = { $regex: name, $options: 'i' };
+        }
+        
+        if (farmerName) {
+            searchCriteria.farmerName = { $regex: farmerName, $options: 'i' };
+        }
+        
+        if (farmerId) {
+            searchCriteria.farmerId = farmerId;
+        }
+        
+        if (state) {
+            searchCriteria.state = { $regex: state, $options: 'i' };
+        }
+
+        // Price range filtering
+        if (minPrice || maxPrice) {
+            searchCriteria.price = {};
+            if (minPrice) searchCriteria.price.$gte = parseFloat(minPrice);
+            if (maxPrice) searchCriteria.price.$lte = parseFloat(maxPrice);
+        }
+
+        // Quantity range filtering
+        if (minQuantity || maxQuantity) {
+            searchCriteria.quantity = {};
+            if (minQuantity) searchCriteria.quantity.$gte = parseInt(minQuantity);
+            if (maxQuantity) searchCriteria.quantity.$lte = parseInt(maxQuantity);
+        }
+
+        // Date range filtering
+        if (harvestDateFrom || harvestDateTo) {
+            searchCriteria.harvestDate = {};
+            if (harvestDateFrom) searchCriteria.harvestDate.$gte = new Date(harvestDateFrom);
+            if (harvestDateTo) searchCriteria.harvestDate.$lte = new Date(harvestDateTo);
+        }
+
+        // Transport filter
+        if (isTransportProvided !== undefined) {
+            searchCriteria.isTransportProvided = isTransportProvided === 'true';
+        }
+
+        // Pagination setup
+        const pageNumber = parseInt(page);
+        const limitNumber = parseInt(limit);
+        const skip = (pageNumber - 1) * limitNumber;
+
+        // Sorting setup
+        const sortOptions = {};
+        sortOptions[sortBy] = sortOrder === 'desc' ? -1 : 1;
+
+        // Execute search with pagination
+        const [crops, totalCount] = await Promise.all([
+            Crop.find(searchCriteria)
+                .sort(sortOptions)
+                .skip(skip)
+                .limit(limitNumber)
+                .lean(),
+            Crop.countDocuments(searchCriteria)
+        ]);
+
+        // Calculate pagination info
+        const totalPages = Math.ceil(totalCount / limitNumber);
+        const hasNextPage = pageNumber < totalPages;
+        const hasPrevPage = pageNumber > 1;
+
+        res.json({
+            message: "Advanced search completed successfully",
+            searchCriteria: searchCriteria,
+            pagination: {
+                currentPage: pageNumber,
+                totalPages: totalPages,
+                totalItems: totalCount,
+                itemsPerPage: limitNumber,
+                hasNextPage: hasNextPage,
+                hasPrevPage: hasPrevPage
+            },
+            sorting: {
+                sortBy: sortBy,
+                sortOrder: sortOrder
+            },
+            list: crops
+        });
+
+    } catch (error) {
+        console.error("Error in advanced search:", error);
+        res.status(500).json({
+            message: error.message
+        });
+    }
 }
