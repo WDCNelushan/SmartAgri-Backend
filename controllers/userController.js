@@ -1207,6 +1207,46 @@ export async function unblockUser(req, res) {
     }
 }
 
+
+//I added these two functions for complete my review management. If there are any conflicts, sry......
+//Do not dare to delete.... -_-
+
+// Get all farmers
+export async function getFarmers(req, res) {
+    try {
+        // const requestUser = req.user; // from authenticate middleware
+        
+        // Check if user has permission to view farmers
+        // if (requestUser.role !== "admin" && requestUser.role !== "buyer" && requestUser.role !== "agriOfficer") {
+        //     return res.status(403).json({
+        //         success: false,
+        //         message: "You do not have permission to view farmers"
+        //     });
+        // }
+
+        // Find all farmers
+        let farmers = await User.find({ role: "farmer" }).select("-password");
+        
+        // If user is an agri officer, only show pending farmers in their district
+        // if (requestUser.role === "agriOfficer") {
+        //     farmers = farmers.filter(farmer => 
+        //         farmer.farmerDetails?.status === "pending" && 
+        //         farmer.district === requestUser.district
+        //     );
+        // }
+
+        return res.status(200).json({
+            success: true,
+            count: farmers.length,
+            farmers: farmers
+        });
+
+    } catch (error) {
+        console.log("Error in getFarmers:", error);
+        return res.status(500).json({
+            success: false,
+            message: "Failed to get farmers",
+
 //Get available drivers
 export async function getAvailableDrivers(req, res) {
     try {
@@ -1229,6 +1269,40 @@ export async function getAvailableDrivers(req, res) {
         return res.status(500).json({
             success: false,
             message: "Failed to get available drivers",
+
+            error: error.message
+        });
+    }
+}
+
+
+// Get all drivers
+export async function getDrivers(req, res) {
+    try {
+        // const requestUser = req.user; // from authenticate middleware
+        
+        // Check if user has permission to view drivers
+        // if (requestUser.role !== "admin" && requestUser.role !== "buyer") {
+        //     return res.status(403).json({
+        //         success: false,
+        //         message: "You do not have permission to view drivers"
+        //     });
+        // }
+
+        // Find all drivers
+        const drivers = await User.find({ role: "driver" }).select("-password");
+
+        return res.status(200).json({
+            success: true,
+            count: drivers.length,
+            drivers: drivers
+        });
+
+    } catch (error) {
+        console.log("Error in getDrivers:", error);
+        return res.status(500).json({
+            success: false,
+            message: "Failed to get drivers",
             error: error.message
         });
     }
@@ -1294,3 +1368,4 @@ export async function deleteUser(req, res) {
 //Approve farmer account deletion
 
 //Deactivate inactive user accounts by admin (last 2 years )
+
