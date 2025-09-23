@@ -8,6 +8,6 @@ const UserRouter = express.Router();
 UserRouter.post("/",CreateUser);
 UserRouter.post("/login",LoginUser);
 UserRouter.get("/:id", authenticateUser, getUser); //get user by id
-UserRouter.get("/", authenticateUser,  getUser); //get all users (admin only)
+UserRouter.get("/", authenticateUser, adminOnly, getUser); //get all users (admin only)
 
 export default UserRouter;
