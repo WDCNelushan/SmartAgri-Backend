@@ -1,0 +1,459 @@
+{
+  "info": {
+    "name": "SmartAgri About Us Blob Service",
+    "description": "Collection for testing Azure About Us Blob Service endpoints for screenshots and attachments",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "version": "1.0.0"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:5000",
+      "type": "string"
+    },
+    {
+      "key": "apiPrefix",
+      "value": "/api/aboutus",
+      "type": "string"
+    }
+  ],
+  "item": [
+    {
+      "name": "1. Test Connection",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}{{apiPrefix}}/test",
+          "host": ["{{baseUrl}}"],
+          "path": ["api", "aboutus", "test"]
+        },
+        "description": "Test if the About Us Blob Service is working correctly"
+      },
+      "response": [
+        {
+          "name": "Success Response",
+          "originalRequest": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}{{apiPrefix}}/test",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "aboutus", "test"]
+            }
+          },
+          "status": "OK",
+          "code": 200,
+          "_postman_previewlanguage": "json",
+          "header": [
+            {
+              "key": "Content-Type",
+              "value": "application/json"
+            }
+          ],
+          "cookie": [],
+          "body": "{\n  \"success\": true,\n  \"message\": \"About Us Blob Service is working correctly\",\n  \"timestamp\": \"2025-09-23T10:30:00.000Z\",\n  \"containerName\": \"aboutus\"\n}"
+        }
+      ]
+    },
+    {
+      "name": "2. Upload Screenshot",
+      "request": {
+        "method": "POST",
+        "header": [],
+        "body": {
+          "mode": "formdata",
+          "formdata": [
+            {
+              "key": "screenshot",
+              "type": "file",
+              "src": [],
+              "description": "Select an image file (JPG, PNG, GIF, WebP, BMP) - Max 10MB"
+            }
+          ]
+        },
+        "url": {
+          "raw": "{{baseUrl}}{{apiPrefix}}/upload/screenshot",
+          "host": ["{{baseUrl}}"],
+          "path": ["api", "aboutus", "upload", "screenshot"]
+        },
+        "description": "Upload a screenshot image file. Supports: JPG, PNG, GIF, WebP, BMP. Max size: 10MB"
+      },
+      "response": [
+        {
+          "name": "Success Response",
+          "originalRequest": {
+            "method": "POST",
+            "header": [],
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "screenshot",
+                  "type": "file",
+                  "src": []
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{baseUrl}}{{apiPrefix}}/upload/screenshot",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "aboutus", "upload", "screenshot"]
+            }
+          },
+          "status": "OK",
+          "code": 200,
+          "_postman_previewlanguage": "json",
+          "header": [
+            {
+              "key": "Content-Type",
+              "value": "application/json"
+            }
+          ],
+          "cookie": [],
+          "body": "{\n  \"success\": true,\n  \"message\": \"Screenshot uploaded successfully\",\n  \"data\": {\n    \"fileName\": \"screenshots/12345678-1234-1234-1234-123456789012.png\",\n    \"url\": \"https://yourstorageaccount.blob.core.windows.net/aboutus/screenshots/12345678-1234-1234-1234-123456789012.png\",\n    \"size\": 245760,\n    \"mimeType\": \"image/png\"\n  }\n}"
+        }
+      ]
+    },
+    {
+      "name": "3. Upload Attachment",
+      "request": {
+        "method": "POST",
+        "header": [],
+        "body": {
+          "mode": "formdata",
+          "formdata": [
+            {
+              "key": "attachment",
+              "type": "file",
+              "src": [],
+              "description": "Select a file (Images, PDF, DOC, DOCX, XLS, XLSX, TXT, CSV) - Max 25MB"
+            }
+          ]
+        },
+        "url": {
+          "raw": "{{baseUrl}}{{apiPrefix}}/upload/attachment",
+          "host": ["{{baseUrl}}"],
+          "path": ["api", "aboutus", "upload", "attachment"]
+        },
+        "description": "Upload an attachment file. Supports: Images, PDF, DOC, DOCX, XLS, XLSX, TXT, CSV. Max size: 25MB"
+      },
+      "response": [
+        {
+          "name": "Success Response",
+          "originalRequest": {
+            "method": "POST",
+            "header": [],
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "attachment",
+                  "type": "file",
+                  "src": []
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{baseUrl}}{{apiPrefix}}/upload/attachment",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "aboutus", "upload", "attachment"]
+            }
+          },
+          "status": "OK",
+          "code": 200,
+          "_postman_previewlanguage": "json",
+          "header": [
+            {
+              "key": "Content-Type",
+              "value": "application/json"
+            }
+          ],
+          "cookie": [],
+          "body": "{\n  \"success\": true,\n  \"message\": \"Attachment uploaded successfully\",\n  \"data\": {\n    \"fileName\": \"attachments/12345678-1234-1234-1234-123456789012.pdf\",\n    \"url\": \"https://yourstorageaccount.blob.core.windows.net/aboutus/attachments/12345678-1234-1234-1234-123456789012.pdf\",\n    \"size\": 1048576,\n    \"mimeType\": \"application/pdf\"\n  }\n}"
+        }
+      ]
+    },
+    {
+      "name": "4. Upload Multiple Files",
+      "request": {
+        "method": "POST",
+        "header": [],
+        "body": {
+          "mode": "formdata",
+          "formdata": [
+            {
+              "key": "files",
+              "type": "file",
+              "src": [],
+              "description": "Select multiple files (up to 10 files, 25MB each)"
+            }
+          ]
+        },
+        "url": {
+          "raw": "{{baseUrl}}{{apiPrefix}}/upload/multiple",
+          "host": ["{{baseUrl}}"],
+          "path": ["api", "aboutus", "upload", "multiple"]
+        },
+        "description": "Upload multiple files at once. Max 10 files, 25MB each. Supports same types as attachments."
+      },
+      "response": [
+        {
+          "name": "Success Response",
+          "originalRequest": {
+            "method": "POST",
+            "header": [],
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "files",
+                  "type": "file",
+                  "src": []
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{baseUrl}}{{apiPrefix}}/upload/multiple",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "aboutus", "upload", "multiple"]
+            }
+          },
+          "status": "OK",
+          "code": 200,
+          "_postman_previewlanguage": "json",
+          "header": [
+            {
+              "key": "Content-Type",
+              "value": "application/json"
+            }
+          ],
+          "cookie": [],
+          "body": "{\n  \"success\": true,\n  \"message\": \"3 files uploaded successfully\",\n  \"data\": [\n    {\n      \"fileName\": \"12345678-1234-1234-1234-123456789012.jpg\",\n      \"url\": \"https://yourstorageaccount.blob.core.windows.net/aboutus/12345678-1234-1234-1234-123456789012.jpg\",\n      \"size\": 512000,\n      \"mimeType\": \"image/jpeg\"\n    },\n    {\n      \"fileName\": \"12345678-1234-1234-1234-123456789013.pdf\",\n      \"url\": \"https://yourstorageaccount.blob.core.windows.net/aboutus/12345678-1234-1234-1234-123456789013.pdf\",\n      \"size\": 1024000,\n      \"mimeType\": \"application/pdf\"\n    }\n  ]\n}"
+        }
+      ]
+    },
+    {
+      "name": "5. Upload Base64 Screenshot",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"base64Data\": \"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==\",\n  \"fileName\": \"test-screenshot.png\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": {
+          "raw": "{{baseUrl}}{{apiPrefix}}/upload/base64-screenshot",
+          "host": ["{{baseUrl}}"],
+          "path": ["api", "aboutus", "upload", "base64-screenshot"]
+        },
+        "description": "Upload a screenshot from base64 data URL. Useful for web-captured screenshots."
+      },
+      "response": [
+        {
+          "name": "Success Response",
+          "originalRequest": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"base64Data\": \"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==\",\n  \"fileName\": \"test-screenshot.png\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}{{apiPrefix}}/upload/base64-screenshot",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "aboutus", "upload", "base64-screenshot"]
+            }
+          },
+          "status": "OK",
+          "code": 200,
+          "_postman_previewlanguage": "json",
+          "header": [
+            {
+              "key": "Content-Type",
+              "value": "application/json"
+            }
+          ],
+          "cookie": [],
+          "body": "{\n  \"success\": true,\n  \"message\": \"Base64 screenshot uploaded successfully\",\n  \"data\": {\n    \"fileName\": \"screenshots/12345678-1234-1234-1234-123456789012.png\",\n    \"url\": \"https://yourstorageaccount.blob.core.windows.net/aboutus/screenshots/12345678-1234-1234-1234-123456789012.png\"\n  }\n}"
+        }
+      ]
+    },
+    {
+      "name": "6. List All Files",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}{{apiPrefix}}/list",
+          "host": ["{{baseUrl}}"],
+          "path": ["api", "aboutus", "list"],
+          "query": [
+            {
+              "key": "prefix",
+              "value": "",
+              "description": "Optional: Filter by prefix (e.g., 'screenshots', 'attachments')",
+              "disabled": true
+            }
+          ]
+        },
+        "description": "List all files in the aboutus container. Use 'prefix' query parameter to filter."
+      },
+      "response": [
+        {
+          "name": "Success Response",
+          "originalRequest": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}{{apiPrefix}}/list",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "aboutus", "list"]
+            }
+          },
+          "status": "OK",
+          "code": 200,
+          "_postman_previewlanguage": "json",
+          "header": [
+            {
+              "key": "Content-Type",
+              "value": "application/json"
+            }
+          ],
+          "cookie": [],
+          "body": "{\n  \"success\": true,\n  \"message\": \"Files retrieved successfully\",\n  \"count\": 3,\n  \"data\": [\n    {\n      \"name\": \"screenshots/12345678-1234-1234-1234-123456789012.png\",\n      \"url\": \"https://yourstorageaccount.blob.core.windows.net/aboutus/screenshots/12345678-1234-1234-1234-123456789012.png\",\n      \"size\": 245760,\n      \"lastModified\": \"2025-09-23T10:30:00.000Z\",\n      \"contentType\": \"image/png\"\n    },\n    {\n      \"name\": \"attachments/12345678-1234-1234-1234-123456789013.pdf\",\n      \"url\": \"https://yourstorageaccount.blob.core.windows.net/aboutus/attachments/12345678-1234-1234-1234-123456789013.pdf\",\n      \"size\": 1048576,\n      \"lastModified\": \"2025-09-23T10:35:00.000Z\",\n      \"contentType\": \"application/pdf\"\n    }\n  ]\n}"
+        }
+      ]
+    },
+    {
+      "name": "7. List Screenshots Only",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}{{apiPrefix}}/list?prefix=screenshots",
+          "host": ["{{baseUrl}}"],
+          "path": ["api", "aboutus", "list"],
+          "query": [
+            {
+              "key": "prefix",
+              "value": "screenshots"
+            }
+          ]
+        },
+        "description": "List only screenshot files by using the 'screenshots' prefix."
+      }
+    },
+    {
+      "name": "8. List Attachments Only",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}{{apiPrefix}}/list?prefix=attachments",
+          "host": ["{{baseUrl}}"],
+          "path": ["api", "aboutus", "list"],
+          "query": [
+            {
+              "key": "prefix",
+              "value": "attachments"
+            }
+          ]
+        },
+        "description": "List only attachment files by using the 'attachments' prefix."
+      }
+    },
+    {
+      "name": "9. Delete File",
+      "request": {
+        "method": "DELETE",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}{{apiPrefix}}/delete/screenshots%2F12345678-1234-1234-1234-123456789012.png",
+          "host": ["{{baseUrl}}"],
+          "path": ["api", "aboutus", "delete", "screenshots%2F12345678-1234-1234-1234-123456789012.png"]
+        },
+        "description": "Delete a specific file. Replace the fileName in the URL with the actual file name from the list response. Note: Forward slashes (/) in filenames need to be URL-encoded as %2F"
+      },
+      "response": [
+        {
+          "name": "Success Response",
+          "originalRequest": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}{{apiPrefix}}/delete/screenshots%2F12345678-1234-1234-1234-123456789012.png",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "aboutus", "delete", "screenshots%2F12345678-1234-1234-1234-123456789012.png"]
+            }
+          },
+          "status": "OK",
+          "code": 200,
+          "_postman_previewlanguage": "json",
+          "header": [
+            {
+              "key": "Content-Type",
+              "value": "application/json"
+            }
+          ],
+          "cookie": [],
+          "body": "{\n  \"success\": true,\n  \"message\": \"File deleted successfully\",\n  \"data\": {\n    \"success\": true,\n    \"message\": \"File deleted successfully\"\n  }\n}"
+        }
+      ]
+    }
+  ],
+  "event": [
+    {
+      "listen": "prerequest",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "// You can add pre-request scripts here if needed",
+          "// For example, setting up authentication tokens or environment variables"
+        ]
+      }
+    },
+    {
+      "listen": "test",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "// Global test scripts",
+          "pm.test(\"Status code is not 500\", function () {",
+          "    pm.expect(pm.response.code).to.not.equal(500);",
+          "});",
+          "",
+          "pm.test(\"Response has success field\", function () {",
+          "    const responseJson = pm.response.json();",
+          "    pm.expect(responseJson).to.have.property('success');",
+          "});",
+          "",
+          "pm.test(\"Response has message field\", function () {",
+          "    const responseJson = pm.response.json();",
+          "    pm.expect(responseJson).to.have.property('message');",
+          "});"
+        ]
+      }
+    }
+  ]
+}

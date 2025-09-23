@@ -15,6 +15,7 @@ import addControlPriceRouter from './routes/ControlPriceRouter.js';
 import videoRouter from './routes/videoRouter.js';
 import articleRouter from './routes/articleRouter.js';
 import tipRouter from './routes/tipRouter.js';
+import aboutUsRouter from './routes/aboutUsRouter.js';
 dotenv.config();
 
 const app = express();
@@ -46,6 +47,7 @@ app.use("/api/controlprice",addControlPriceRouter);
 app.use("/api/videos", videoRouter);
 app.use("/api/articles", articleRouter);
 app.use("/api/tips", tipRouter);
+app.use("/api/aboutus", aboutUsRouter);
 
 
 
