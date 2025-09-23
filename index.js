@@ -4,6 +4,7 @@ import mongoose from 'mongoose';
 import jwt from 'jsonwebtoken';
 import dotenv from 'dotenv';
 import cropRouter from './routes/cropRouter.js';
+import cors from "cors";
 import UserRouter from './routes/userRouter.js';
 import OfficerRouter from './routes/officerRouter.js';
 import reviewRouter from './routes/reviewRouter.js';
@@ -11,9 +12,15 @@ import faqRouter from './routes/faqRouter.js';
 import ticketRouter from "./routes/ticketRouter.js";
 import contactUsRouter from "./routes/contactUsRouter.js";
 import cors from "cors";
+import addControlPriceRouter from './routes/ControlPriceRouter.js';
+import videoRouter from './routes/videoRouter.js';
+import articleRouter from './routes/articleRouter.js';
+import tipRouter from './routes/tipRouter.js';
 dotenv.config();
 
 const app = express();
+
+app.use(cors());
 
 const mongoUrl = process.env.MONGO_DB_URI;
 
@@ -35,6 +42,14 @@ app.use("/api/reviews", reviewRouter);
 app.use("/api/faqs", faqRouter);
 app.use("/api/tickets", ticketRouter);
 app.use("/api/contactUs", contactUsRouter)
+
+app.use("/api/controlprice",addControlPriceRouter);
+app.use("/api/videos", videoRouter);
+app.use("/api/articles", articleRouter);
+app.use("/api/tips", tipRouter);
+
+
+
 
 app.listen(5000,
     ()=>{

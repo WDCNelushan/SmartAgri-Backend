@@ -1,13 +1,37 @@
 import express from 'express';
-import { createCrop, deleteCrop, getCropById, getCrops, updateCrop } from '../controllers/cropController.js';
+import { createCrop, deleteCrop, getCropById, getCrops, updateCrop, searchCrops, getOwnCrop} from '../controllers/cropController.js';
+import { authenticateUser, farmerOnly } from '../middleware/auth.js';
+import upload from '../middleware/upload.js';
 
 const cropRouter = express.Router();
 
-cropRouter.post("/",createCrop);
+// Unified routes that handle both with and without images
+cropRouter.post("/", 
+    authenticateUser, 
+    farmerOnly, 
+    upload.fields([
+        { name: 'main_image', maxCount: 1 },
+        { name: 'additional_images', maxCount: 5 }
+    ]), 
+    createCrop
+);
+
+cropRouter.put("/:cropId", 
+    authenticateUser, 
+    farmerOnly, 
+    upload.fields([
+        { name: 'main_image', maxCount: 1 },
+        { name: 'additional_images', maxCount: 5 }
+    ]), 
+    updateCrop
+);
+
+// Other routes
 cropRouter.get("/", getCrops);
-cropRouter.delete("/:vegetableId", deleteCrop);
-cropRouter.put("/:cropId", updateCrop);
-cropRouter.get("/:vegetableId", getCropById);
+cropRouter.get('/search/:query', searchCrops);
+cropRouter.get("/own", authenticateUser, farmerOnly, getOwnCrop);
+cropRouter.get("/:cropId", getCropById);
+cropRouter.delete("/:cropId", authenticateUser, farmerOnly, deleteCrop);
 
 export default cropRouter;
 

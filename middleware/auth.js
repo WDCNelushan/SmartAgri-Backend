@@ -24,14 +24,14 @@ export async function authenticateUser(req,res,next){
         //check if user is a farmer, buyer or driver
         const user = await User.findById(decoded.id).select("-password");
         if(user){
-            req.user = {...decoded, role: user.role};
+            req.user = {...decoded, role: user.role, name: user.name, _id: user._id};
             return next();
         }
 
         //check if user is an agri Officer or an admin
         const officer = await Officer.findById(decoded.id).select("-password");
         if(officer){
-            req.user= {...decoded, role: officer.role};
+            req.user= {...decoded, role: officer.role, name: officer.name, _id: officer._id};
             return next();
         }
 
@@ -93,12 +93,23 @@ export function driverOnly(req, res, next) {
 }
 
 //Only Agri Officers
-export function officerOnly(req, res, next) {
+export function agriOfficerOnly(req, res, next) {
     if (req.user.role === "agriOfficer") {
         return next();
     }
     return res.status(403).json({
         success: false,
         message: "Not authorized, officer only"
+    });
+}
+
+
+export function adminOrOfficer(req, res, next) {
+    if (req.user.role === "admin" || req.user.role === "agriOfficer") {
+        return next();
+    }
+    return res.status(403).json({
+        success: false,
+        message: "Not authorized, admin or officer only"
     });
 }

@@ -3,7 +3,7 @@ import Officer from "../models/officers.js";
 import bcrypt from 'bcrypt';
 import jwt from 'jsonwebtoken';
 import dotenv from 'dotenv';
-import mongoose from 'mongoose';
+import mongoose from "mongoose";
 dotenv.config();
 
 //Register a new user(Farmer,Buyer,Driver)
@@ -305,10 +305,19 @@ export async function LoginUser(req,res){
             });
         }
 
+        //check if account is blocked
         if(LoginUser.isBlocked){
             return res.status(400).json({
                 success: false,
                 message: "Account is blocked"
+            });
+        }
+
+        //Block login if user is a farmer and status is pending
+        if(LoginUser.role === "farmer" && LoginUser.farmerDetails.status === "pending"){
+            return res.status(403).json({
+                success: false,
+                message: "Your account is pending. Please wait for  agi officer's approval."
             });
         }
 
@@ -342,6 +351,183 @@ export async function LoginUser(req,res){
         });
 
     }
+}
+
+//Forgot Password
+export async function forgotPassword(req, res) {
+    try {
+        const { email } = req.body;
+
+        if (!email) {
+            return res.status(400).json({
+                success: false,
+                message: 'Email is required'
+            });
+        }
+
+        //Validate email format
+        const emailFormat = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+        if(!emailFormat.test(email)){
+            return res.status(400).json({
+                success: false,
+                message: "Please provide a valid email address"
+            });
+        }
+
+        let user = null;
+        let isOfficer = false;
+
+        //Try to find in User collection
+        user = await User.findOne({email: email});
+
+        if(!user){
+            //Try to find in Officer collection
+            user = await Officer.findOne({email: email});
+
+            if(!user){
+                return res.status(200).json({
+                    success: true,
+                    message: 'If your email is registered, you will receive a password reset link.'
+                });
+            }
+
+            isOfficer = true;
+        }
+
+        //Generate reset token
+        const resetToken = jwt.sign({
+            id: user._id,
+            email: user.email, 
+            isOfficer },process.env.SECRET,
+            { expiresIn: '1h' } // expires in 1 hour
+        );
+
+         // Hash and store token in DB
+        const hashedToken = await bcrypt.hash(resetToken, 10);
+        const expiresAt = Date.now() + 3600000; // 1 hour
+
+        if (isOfficer) {
+            user.resetPasswordToken = hashedToken;
+            user.resetPasswordExpires = expiresAt;
+            await user.save();
+        } else {
+            user.resetPasswordToken = hashedToken;
+            user.resetPasswordExpires = expiresAt;
+            await user.save();
+        }
+
+        const resetUrl = `${process.env.FRONTEND_URL}/reset-password?token=${resetToken}`;
+        console.log('Password Reset Link (for testing):');
+        console.log(resetUrl);
+
+        // Simulate email sent
+        res.status(200).json({
+        success: true,
+        message: 'If your email is registered, you will receive a password reset link.',
+        token: resetToken
+        });
+
+    } catch (error) {
+        console.log("Forgot Password Error:", error);
+        res.status(500).json({
+            success: false,
+            message: "Something went wrong",
+            error: error.message
+        });
+    }
+}
+
+//Reset Password
+export async function resetPassword(req, res) {
+    try {
+        const { token, newPassword } = req.body;
+
+        if (!token || !newPassword) {
+            return res.status(400).json({
+                success: false,
+                message: 'Token and new password are required'
+            });
+        }
+
+        if (newPassword.length < 6) {
+            return res.status(400).json({
+                success: false,
+                message: 'Password must be at least 6 characters long'
+            });
+        }
+
+        let decoded;
+        try {
+            decoded = jwt.verify(token, process.env.SECRET);
+        } catch (err) {
+            return res.status(400).json({
+                success: false,
+                message: 'Invalid or expired token'
+            });
+        }
+
+        const { id, email, isOfficer } = decoded;
+
+        let user;
+        if (isOfficer) {
+            user = await Officer.findById(id);
+        } else {
+            user = await User.findById(id);
+        }
+
+        if (!user || user.email !== email) {
+            return res.status(400).json({
+                success: false,
+                message: 'Invalid token'
+            });
+        }
+
+         // Ensure token hasn't been used or expired
+        if (!user.resetPasswordToken) {
+            return res.status(400).json({
+                success: false,
+                message: 'Invalid or already used token'
+            });
+        }
+
+        if (Date.now() > user.resetPasswordExpires) {
+            return res.status(400).json({
+                success: false,
+                message: 'Token has expired'
+            });
+        }
+
+        // Compare provided token with stored hash
+        const isValid = await bcrypt.compare(token, user.resetPasswordToken);
+            if (!isValid) {
+                return res.status(400).json({
+                    success: false,
+                    message: 'Invalid or expired token'
+                });
+            }
+
+        // Hash new password
+        user.password = await bcrypt.hash(newPassword, 10);
+
+        // Clear reset token
+        user.resetPasswordToken = undefined;
+        user.resetPasswordExpires = undefined;
+
+        await user.save();
+
+        res.status(200).json({
+            success: true,
+            message: 'Password has been reset successfully'
+        });
+
+    } catch (error) {
+        console.error('Error in resetPassword:', error);
+        res.status(500).json({
+            success: false,
+            message: 'Failed to reset password'
+        });
+    }
+
 }
 
 //get user 
@@ -494,12 +680,44 @@ export async function getUser(req, res) {
     }
 }
 
+//Display pending farmers
+export async function getPendingFarmers (req, res) {
+    try {
+        const agriOfficer = await Officer.findById(req.user.id);
+        if (!agriOfficer || agriOfficer.role !== "agriOfficer") {
+            return res.status(404).json({
+                success: false,
+                message: "Agri officer not found"
+            });
+        }
+
+        const pendingFarmers = await User.find({
+            role: 'farmer',
+            'farmerDetails.status': 'pending',
+            district: agriOfficer.district
+        }).select("-password");
+
+        return res.status(200).json({
+            success: true,
+            count: pendingFarmers.length,
+            farmers: pendingFarmers
+        });
+    } catch (error) {
+        console.log("Error in GetPendingFarmers:", error);
+        return res.status(500).json({
+            success: false,
+            message: "Failed to get pending farmers",
+            error: error.message
+        });
+    }
+}
+
 // Update User profile
 export async function updateUserProfile(req, res) {
     try {
-        const editUser = await User.findById(req.user.id).select("+password");
+        const user = await User.findById(req.user.id).select("+password");
 
-        if (!editUser) {
+        if (!user) {
             return res.status(404).json({
                 success: false,
                 message: "User not found"
@@ -520,7 +738,7 @@ export async function updateUserProfile(req, res) {
             licenseNumber,
             vehicleType,
             numberPlate,
-            vehiclePictues
+            vehiclePictures
         } = req.body;
 
         //Block disallowed updates
@@ -546,28 +764,211 @@ export async function updateUserProfile(req, res) {
         }
 
         //Update general fields
-        
-        // Validate request body
-        if (!name || !email || !role) {
+        //Update Email
+        if (newEmail && newEmail !== user.email) {
+            const emailFormat = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+            if(!emailFormat.test(newEmail)){
+                return res.status(400).json({
+                    success: false,
+                    message: "Please provide a valid email address"
+                });
+            }
+        }
+
+        const existingUser = await User.findOne({ email: newEmail });
+        if (existingUser) {
             return res.status(400).json({
                 success: false,
-                message: "Please provide all required fields"
+                message: "Email is already in use"
             });
         }
 
-        // Find user and update
-        const user = await User.findByIdAndUpdate(userId, { name, email, role }, { new: true });
-        if (!user) {
-            return res.status(404).json({
-                success: false,
-                message: "User not found"
-            });
+        //Generate verification token
+        const token = jwt.sign({
+            id: user._id,
+            email: user.email,
+            role: user.role
+        }, process.env.SECRET, { expiresIn: "1h" });
+
+        //return verification link
+
+        //Update name
+        if(name){
+            const nameFormat = /^[a-zA-Z\s]+$/;
+            if(!nameFormat.test(name)){
+                return res.status(400).json({
+                    success: false,
+                    message: "Please provide a valid name"
+                });
+            }
+            user.name = name;
         }
 
-        return res.status(200).json({
+        //Update nic
+        if(nic){
+            const nicFormat = /^[0-9]{9}[vV]$|^[0-9]{12}$/;
+            if(!nicFormat.test(nic)){
+                return res.status(400).json({
+                    success: false,
+                    message: "Please provide a valid NIC"
+                });
+            }
+
+            const existingUser = await User.findOne({ nic });
+            if (existingUser) {
+                return res.status(400).json({
+                    success: false,
+                    message: "NIC is already in use"
+                });
+            }
+            user.nic = nic;
+        }
+
+        //Update phone number
+        if(phone){
+            const phoneFormat = /^07[0123456789]\d{7}$/;
+            if(!phoneFormat.test(phone)){
+                return res.status(400).json({
+                    success: false,
+                    message: "Please provide a valid phone number"
+                });
+            }
+
+            const existingUser = await User.findOne({ phone });
+            if (existingUser) {
+                return res.status(400).json({
+                    success: false,
+                    message: "Phone number is already in use"
+                });
+            }
+            user.phone = phone;
+        }
+
+        //Update Password
+        if (newPassword) {
+            if (!currentPassword) {
+                return res.status(400).json({
+                    success: false,
+                    message: "Current password is required to change password"
+                });
+            }
+
+            if(newPassword.length < 6) {
+                return res.status(400).json({
+                    success: false,
+                    message: "New password must be at least 6 characters long"
+                });
+            }
+
+            const isMatch = await bcrypt.compare(currentPassword, user.password);
+            if (!isMatch) {
+                return res.status(400).json({
+                    success: false,
+                    message: "Current password is incorrect"
+                });
+            }
+
+            user.password = await bcrypt.hash(newPassword, 10);
+        }
+
+        //Update profile picture
+        if(profilePic) {
+            user.profilePic = profilePic;
+        }
+
+        // Update farm pictures
+        if(user.role === "farmer"){
+            if(Array.isArray(farmPictures)){
+                user.farmerDetails.farmPictures = farmPictures;
+            }
+        }
+
+        // Update buyer details(shop name, shop picture)
+        if(user.role === "buyer"){
+            if(shopName){
+                const shopNameFormat = /^[A-Za-z\s]+$/;
+                if(!shopNameFormat.test(shopName)){
+                    return res.status(400).json({
+                        success: false,
+                        message: "Please provide a valid shop name"
+                    });
+                }
+                user.buyerDetails.shopName = shopName;
+            }
+
+            if(Array.isArray(shopPictures)){
+                user.buyerDetails.shopPictures = shopPictures;
+            }
+        }
+
+        //Update driver details(license number, vehicleType, isAvailable, numberPlate, vehiclePictures)
+        if(user.role === "driver"){
+            if(licenseNumber){
+                const existingUser = await User.findOne({ "driverDetails.licenseNumber": licenseNumber });
+                if (existingUser) {
+                    return res.status(400).json({
+                        success: false,
+                        message: "License number is already in use"
+                    });
+                }
+                user.driverDetails.licenseNumber = licenseNumber;
+            }
+
+            if(isAvailable !== undefined){
+                user.driverDetails.isAvailable = isAvailable;
+            }
+
+            const vehicle = user.driverDetails.vehicles[0];
+            if(vehicleType){
+                const validTypes = ['Tuk-Tuk', 'Small Truck','Pickup Van', 'Lorry/Truck'];
+                if(!validTypes.includes(vehicleType)){
+                    return res.status(400).json({
+                        success: false,
+                        message: "Please provide a valid vehicle type"
+                    });
+                }
+                vehicle.vehicleType = vehicleType;
+            }
+
+            if(numberPlate){
+                const existingUser = await User.findOne({ "driverDetails.vehicles.numberPlate": numberPlate });
+                if (existingUser) {
+                    return res.status(400).json({
+                        success: false,
+                        message: "Number plate is already in use"
+                    });
+                }
+                vehicle.numberPlate = numberPlate;
+            }
+
+            if(Array.isArray(vehiclePictures)){
+                vehicle.vehiclePictures = vehiclePictures;
+            }
+        }
+
+        //Save all updates
+        const updatedUser = await user.save();
+
+        //Return success (exclude password)
+        res.status(200).json({
             success: true,
-            user
+            message: "User profile updated successfully",
+            user: {
+                id: updatedUser._id,
+                name: updatedUser.name,
+                email: updatedUser.email,
+                role: updatedUser.role,
+                nic: updatedUser.nic,
+                phone: updatedUser.phone,
+                address: updatedUser.address,
+                district: updatedUser.district,
+                profilePic: updatedUser.profilePic,
+                buyerDetails: updatedUser.buyerDetails,
+                driverDetails: updatedUser.driverDetails,
+                farmerDetails: updatedUser.farmerDetails
+            }
         });
+
     } catch (error) {
         console.log("Error in UpdateUserProfile:", error);
         return res.status(500).json({
@@ -577,6 +978,235 @@ export async function updateUserProfile(req, res) {
         });
     }
 }
+
+//Email verification
+export async function verifyEmail(req, res) {
+    try {
+        const { token } = req.query;
+        if(!token){
+            return res.status(400).json({
+                success: false,
+                message: "Token is required"
+            });
+        }
+
+        const decoded = jwt.verify(token, process.env.SECRET);
+        const user = await User.findById(decoded.id);
+
+        if (!user) {
+            return res.status(404).json({
+                success: false,
+                message: "Invalid token"
+            });
+        }
+
+        user.email = decoded.email;
+        await user.save();
+
+        res.status(200).json({
+            success: true,
+            message: "Email verified successfully"
+        });
+
+    } catch (error) {
+        console.log("Error in verifyEmail:", error);
+        return res.status(500).json({
+            success: false,
+            message: "Failed to verify email",
+            error: error.message
+        });
+    }
+}
+
+//Update farmer status
+export async function updateFarmerStatus(req, res) {
+    try {
+        const { id } = req.params;
+        const { status } = req.body;
+
+        const agriOfficer = await Officer.findById(req.user.id);
+
+        //Check if requester is an agri officer
+        if (!agriOfficer || agriOfficer.role !== "agriOfficer") {
+            return res.status(404).json({
+                success: false,
+                message: "Only agri officer can verify farmers"
+            });
+        }
+
+        //Validate status
+        const validStatuses = ['approved', 'rejected'];
+        if (!validStatuses.includes(status)) {
+            return res.status(400).json({
+                success: false,
+                message: "Status must be 'approved' or 'rejected'"
+            });
+        }
+
+        //Find farmer
+        const farmer = await User.findById(id);
+        if (!farmer) {
+            return res.status(404).json({
+                success: false,
+                message: "Farmer not found"
+            });
+        }
+
+        //Check if farmer is still pending
+        if(farmer.farmerDetails.status !== 'pending'){
+            return res.status(400).json({
+                success: false,
+                message: `Farmer is already ${farmer.farmerDetails.status}`
+            });
+        }
+
+        //Check if farmer is in same district
+        if (farmer.district !== agriOfficer.district) {
+            return res.status(403).json({
+                success: false,
+                message: `You can only verify farmers in your district (${agriOfficer.district})`
+            });
+        }
+
+        //Update status
+        farmer.farmerDetails.status = status;
+        await farmer.save();
+
+        res.status(200).json({
+            success: true,
+            message: "Farmer status updated successfully"
+        });
+
+    } catch (error) {
+        console.log("Error in updateFarmerStatus:", error);
+        return res.status(500).json({
+            success: false,
+            message: "Failed to update farmer status",
+            error: error.message
+        });
+    }
+}
+
+// Block users by admin
+export async function blockUser(req, res) {
+    try {
+        const { id } = req.params;
+
+        //Validate objectId
+        if (!mongoose.Types.ObjectId.isValid(id)) {
+            return res.status(400).json({
+                success: false,
+                message: "Invalid user ID"
+            });
+        }
+
+        const admin = await User.findById(req.user.id);
+
+        //Ensure requester is an admin
+        if (!admin || admin.role !== "admin") {
+            return res.status(403).json({
+                success: false,
+                message: "Only admin can block users"
+            });
+        }
+
+        //Try to find in User collection
+        let user = await User.findById(id);
+        let isOfficer = false;
+
+        if (!user) {
+            //Try to find in Officer collection
+            user = await Officer.findById(id);
+            if(!user){
+                return res.status(404).json({
+                    success: false,
+                    message: "User not found"
+                });
+            }
+        }
+
+        //Prevent Admin from blocking another admin
+        if (user.role === "admin" && isOfficer) {
+            return res.status(403).json({
+                success: false,
+                message: "Admin cannot block another admin"
+            });
+        }
+
+        user.isBlocked = true;
+        await user.save();
+
+        res.status(200).json({
+            success: true,
+            message: "User blocked successfully"
+        });
+
+    } catch (error) {
+        console.log("Error in blockUser:", error);
+        return res.status(500).json({
+            success: false,
+            message: "Failed to block user",
+            error: error.message
+        });
+    }
+}
+
+//Unblock user by admin
+export async function unblockUser(req, res) {
+    try {
+        const { id } = req.params;
+
+        //Validate objectId
+        if (!mongoose.Types.ObjectId.isValid(id)) {
+            return res.status(400).json({
+                success: false,
+                message: "Invalid user ID"
+            });
+        }
+
+        const admin = await User.findById(req.user.id);
+
+        //Ensure requester is an admin
+        if (!admin || admin.role !== "admin") {
+            return res.status(403).json({
+                success: false,
+                message: "Only admin can unblock users"
+            });
+        }
+
+        //Try to find in User collection
+        let user = await User.findById(id);
+        let isOfficer = false;
+
+        if (!user) {
+            //Try to find in Officer collection
+            user = await Officer.findById(id);
+            if (!user) {
+                return res.status(404).json({
+                    success: false,
+                    message: "User not found"
+                });
+            }
+        }
+
+        user.isBlocked = false;
+        await user.save();
+
+        res.status(200).json({
+            success: true,
+            message: "User unblocked successfully"
+        });
+
+    } catch (error) {
+        console.log("Error in unblockUser:", error);
+        return res.status(500).json({
+            success: false,
+            message: "Failed to unblock user",
+            error: error.message
+        });
+    }
+}
+
 
 //I added these two functions for complete my review management. If there are any conflicts, sry......
 //Do not dare to delete.... -_-
@@ -616,10 +1246,35 @@ export async function getFarmers(req, res) {
         return res.status(500).json({
             success: false,
             message: "Failed to get farmers",
+
+//Get available drivers
+export async function getAvailableDrivers(req, res) {
+    try {
+        //Only buyers can access this
+        if (req.user.role !== "buyer") {
+            return res.status(403).json({
+                success: false,
+                message: "Only buyers"
+            });
+        }
+
+        const drivers = await User.find({ role: 'driver', 'driverDetails.isAvailable': true }).select('-password');
+        res.status(200).json({
+            success: true,
+            count: drivers.length,
+            drivers
+        });
+    } catch (error) {
+        console.log("Error in getAvailableDrivers:", error);
+        return res.status(500).json({
+            success: false,
+            message: "Failed to get available drivers",
+
             error: error.message
         });
     }
 }
+
 
 // Get all drivers
 export async function getDrivers(req, res) {
@@ -652,3 +1307,65 @@ export async function getDrivers(req, res) {
         });
     }
 }
+
+//Delete own accounts for all users
+export async function deleteUser(req, res) {
+    try {
+        const {id} = req.user;
+
+        //Find in user collection
+        let user = await User.findById(id);
+        let isUser = Boolean(user);
+
+        //Find in Officer collection
+        let officer = null;
+        if(!isUser){
+            officer = await Officer.findById(id);
+        }
+
+        //if user not found in both collection
+        if (!isUser && !officer) {
+            return res.status(404).json({
+                success: false,
+                message: "User not found"
+            });
+        }
+
+        //farmer wants to delete their account, need admin approval
+
+        //buyer, driver can delete their account without approval
+        if(isUser && (user.role === "buyer" || user.role === "driver")){
+            user.isBlocked = true;
+            await user.save();
+
+            return res.status(200).json({
+                success: true,
+                message: "Account deleted successfully"
+            });
+        }
+
+        //agri officer and admin can delete their account without approval
+        if(officer){
+            officer.isBlocked = true;
+            await officer.save();
+
+            return res.status(200).json({
+                success: true,
+                message: "Account deleted successfully"
+            });
+        }
+
+    } catch (error) {
+        console.log("Error in deleteOwnAccount:", error);
+        return res.status(500).json({
+            success: false,
+            message: "Failed to delete account",
+            error: error.message
+        });
+    }
+}
+
+//Approve farmer account deletion
+
+//Deactivate inactive user accounts by admin (last 2 years )
+
