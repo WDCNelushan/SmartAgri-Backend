@@ -78,8 +78,8 @@ export async function createReview(req, res) {
 // Get all reviews
 export async function getAllReviews(req, res) {
   try {
-    const reviewList = await Review.find()
-    .populate("reviewer", " name email role profilePic")
+     const reviewList = await Review.find()
+    .populate("reviewer", "name email role profilePic")
     .populate("targetId", "name email role");
     res.json({
       list: reviewList,
