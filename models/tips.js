@@ -20,8 +20,22 @@ const tipSchema = new mongoose.Schema({
 
   image: {
     type: String, 
-    require: true
-},
+    required: true,
+    validate: {
+      validator: function(value) {
+        // Validate Azure blob URL format
+        const azureUrlPattern = /^https:\/\/.*\.blob\.core\.windows\.net\/awareness\/tips\/.*\.(jpg|jpeg|png|gif|webp)$/i;
+        return azureUrlPattern.test(value);
+      },
+      message: 'Image must be a valid Azure blob URL from the awareness container tips folder'
+    }
+  },
+
+  image_filename: {
+    type: String,
+    required: true,
+    trim: true
+  },
 
   role: {
     type: String, 

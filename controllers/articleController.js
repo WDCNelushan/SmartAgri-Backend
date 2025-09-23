@@ -1,4 +1,5 @@
 import ArticleContent from '../models/articleContent.js';
+import azureContentBlobService from '../services/azureContentBlobService.js';
 
 export async function createArticle(req, res){
   try {
@@ -9,7 +10,31 @@ export async function createArticle(req, res){
       return 
     }
 
-    const article = new ArticleContent(req.body);
+    let imageUrl = null;
+    let imageFilename = null;
+
+    // Handle image upload if file is provided
+    if (req.file) {
+      try {
+        const uploadResult = await azureContentBlobService.uploadArticleImage(req.file);
+        imageUrl = uploadResult.url;
+        imageFilename = uploadResult.fileName;
+      } catch (uploadError) {
+        return res.status(400).json({
+          message: 'Failed to upload image',
+          error: uploadError.message
+        });
+      }
+    }
+
+    // Create article data
+    const articleData = {
+      ...req.body,
+      image: imageUrl,
+      image_filename: imageFilename
+    };
+
+    const article = new ArticleContent(articleData);
     await article.save();
 
     res.status(201).json({
@@ -17,6 +42,15 @@ export async function createArticle(req, res){
       article,
     });
   } catch (error) {
+    // Clean up uploaded image if article creation fails
+    if (imageFilename) {
+      try {
+        await azureContentBlobService.deleteArticleImage(imageFilename);
+      } catch (cleanupError) {
+        console.error('Failed to cleanup uploaded image:', cleanupError);
+      }
+    }
+
     if (error.code === 11000) {
         res.status(400).json({ 
         error: 'An article with this title already exists' 
@@ -102,8 +136,43 @@ export async function updateArticle(req, res){
       return 
     }
 
-    Object.assign(article, req.body);
+    let imageUrl = article.image;
+    let imageFilename = article.image_filename;
+    let oldImageFilename = article.image_filename;
+
+    // Handle new image upload if file is provided
+    if (req.file) {
+      try {
+        const uploadResult = await azureContentBlobService.uploadArticleImage(req.file);
+        imageUrl = uploadResult.url;
+        imageFilename = uploadResult.fileName;
+      } catch (uploadError) {
+        return res.status(400).json({
+          message: 'Failed to upload new image',
+          error: uploadError.message
+        });
+      }
+    }
+
+    // Update article data
+    const updateData = {
+      ...req.body,
+      image: imageUrl,
+      image_filename: imageFilename
+    };
+
+    Object.assign(article, updateData);
     await article.save();
+
+    // Delete old image if a new one was uploaded
+    if (req.file && oldImageFilename) {
+      try {
+        await azureContentBlobService.deleteArticleImage(oldImageFilename);
+      } catch (deleteError) {
+        console.error('Failed to delete old image:', deleteError);
+        // Don't fail the update if image deletion fails
+      }
+    }
 
     res.json({
       message: 'Article updated successfully',
@@ -122,6 +191,16 @@ export async function deleteArticle(req, res){
     if (!article) {
       res.status(404).json({ message: 'Article not found' })
       return 
+    }
+
+    // Delete associated image if it exists
+    if (article.image_filename) {
+      try {
+        await azureContentBlobService.deleteArticleImage(article.image_filename);
+      } catch (deleteError) {
+        console.error('Failed to delete article image:', deleteError);
+        // Don't fail the deletion if image cleanup fails
+      }
     }
 
     await article.deleteOne();

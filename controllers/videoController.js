@@ -1,4 +1,5 @@
 import VideoContent from '../models/videoContent.js';
+import azureContentBlobService from '../services/azureContentBlobService.js';
 
 export async function createVideo(req, res){
   try {
@@ -10,7 +11,66 @@ export async function createVideo(req, res){
       return
     }
 
-    const video = new VideoContent(req.body);
+    // Check if both video and thumbnail files are provided
+    if (!req.files || !req.files.video || !req.files.thumbnail) {
+      return res.status(400).json({
+        message: 'Both video file and thumbnail image are required'
+      });
+    }
+
+    const videoFile = req.files.video[0];
+    const thumbnailFile = req.files.thumbnail[0];
+
+    let videoUrl = null;
+    let videoFilename = null;
+    let thumbnailUrl = null;
+    let thumbnailFilename = null;
+
+    try {
+      // Upload video file
+      const videoUploadResult = await azureContentBlobService.uploadVideoFile(videoFile);
+      videoUrl = videoUploadResult.url;
+      videoFilename = videoUploadResult.fileName;
+
+      // Upload thumbnail image
+      const thumbnailUploadResult = await azureContentBlobService.uploadVideoThumbnail(thumbnailFile);
+      thumbnailUrl = thumbnailUploadResult.url;
+      thumbnailFilename = thumbnailUploadResult.fileName;
+
+    } catch (uploadError) {
+      // Clean up any uploaded files if one fails
+      if (videoFilename) {
+        try {
+          await azureContentBlobService.deleteVideoFile(videoFilename);
+        } catch (cleanupError) {
+          console.error('Failed to cleanup uploaded video:', cleanupError);
+        }
+      }
+      if (thumbnailFilename) {
+        try {
+          await azureContentBlobService.deleteVideoThumbnail(thumbnailFilename);
+        } catch (cleanupError) {
+          console.error('Failed to cleanup uploaded thumbnail:', cleanupError);
+        }
+      }
+
+      return res.status(400).json({
+        message: 'Failed to upload video or thumbnail',
+        error: uploadError.message
+      });
+    }
+
+    // Create video data
+    const videoData = {
+      ...req.body,
+      video_url: videoUrl,
+      video_filename: videoFilename,
+      video_size: videoFile.buffer.length,
+      thumbnail_image: thumbnailUrl,
+      thumbnail_filename: thumbnailFilename
+    };
+
+    const video = new VideoContent(videoData);
     await video.save();
 
     res.status(201).json({
@@ -19,6 +79,22 @@ export async function createVideo(req, res){
     })
 
   } catch (error) {
+    // Clean up uploaded files if video creation fails
+    if (videoFilename) {
+      try {
+        await azureContentBlobService.deleteVideoFile(videoFilename);
+      } catch (cleanupError) {
+        console.error('Failed to cleanup uploaded video:', cleanupError);
+      }
+    }
+    if (thumbnailFilename) {
+      try {
+        await azureContentBlobService.deleteVideoThumbnail(thumbnailFilename);
+      } catch (cleanupError) {
+        console.error('Failed to cleanup uploaded thumbnail:', cleanupError);
+      }
+    }
+
     if (error.code === 11000) {
       return res.status(400).json({ error: 'A video with this title already exists' });
     }
@@ -58,9 +134,78 @@ export async function updateVideo(req, res){
       return  
     }
 
-    //update the content
-    Object.assign(video, req.body);
+    let videoUrl = video.video_url;
+    let videoFilename = video.video_filename;
+    let videoSize = video.video_size;
+    let thumbnailUrl = video.thumbnail_image;
+    let thumbnailFilename = video.thumbnail_filename;
+    
+    let oldVideoFilename = video.video_filename;
+    let oldThumbnailFilename = video.thumbnail_filename;
+
+    // Handle file uploads if provided
+    if (req.files) {
+      // Handle new video upload if provided
+      if (req.files.video && req.files.video[0]) {
+        try {
+          const videoUploadResult = await azureContentBlobService.uploadVideoFile(req.files.video[0]);
+          videoUrl = videoUploadResult.url;
+          videoFilename = videoUploadResult.fileName;
+          videoSize = req.files.video[0].buffer.length;
+        } catch (uploadError) {
+          return res.status(400).json({
+            message: 'Failed to upload new video file',
+            error: uploadError.message
+          });
+        }
+      }
+
+      // Handle new thumbnail upload if provided
+      if (req.files.thumbnail && req.files.thumbnail[0]) {
+        try {
+          const thumbnailUploadResult = await azureContentBlobService.uploadVideoThumbnail(req.files.thumbnail[0]);
+          thumbnailUrl = thumbnailUploadResult.url;
+          thumbnailFilename = thumbnailUploadResult.fileName;
+        } catch (uploadError) {
+          return res.status(400).json({
+            message: 'Failed to upload new thumbnail image',
+            error: uploadError.message
+          });
+        }
+      }
+    }
+
+    // Update video data
+    const updateData = {
+      ...req.body,
+      video_url: videoUrl,
+      video_filename: videoFilename,
+      video_size: videoSize,
+      thumbnail_image: thumbnailUrl,
+      thumbnail_filename: thumbnailFilename
+    };
+
+    Object.assign(video, updateData);
     await video.save();
+
+    // Delete old files if new ones were uploaded
+    if (req.files && req.files.video && req.files.video[0] && oldVideoFilename) {
+      try {
+        await azureContentBlobService.deleteVideoFile(oldVideoFilename);
+      } catch (deleteError) {
+        console.error('Failed to delete old video file:', deleteError);
+        // Don't fail the update if file deletion fails
+      }
+    }
+
+    if (req.files && req.files.thumbnail && req.files.thumbnail[0] && oldThumbnailFilename) {
+      try {
+        await azureContentBlobService.deleteVideoThumbnail(oldThumbnailFilename);
+      } catch (deleteError) {
+        console.error('Failed to delete old thumbnail:', deleteError);
+        // Don't fail the update if image deletion fails
+      }
+    }
 
     res.json({
       message: 'Video updated successfully',
@@ -83,6 +228,26 @@ export async function deleteVideo(req, res){
       })
       return 
 
+    }
+
+    // Delete associated video file if it exists
+    if (video.video_filename) {
+      try {
+        await azureContentBlobService.deleteVideoFile(video.video_filename);
+      } catch (deleteError) {
+        console.error('Failed to delete video file:', deleteError);
+        // Don't fail the deletion if file cleanup fails
+      }
+    }
+
+    // Delete associated thumbnail if it exists
+    if (video.thumbnail_filename) {
+      try {
+        await azureContentBlobService.deleteVideoThumbnail(video.thumbnail_filename);
+      } catch (deleteError) {
+        console.error('Failed to delete video thumbnail:', deleteError);
+        // Don't fail the deletion if image cleanup fails
+      }
     }
 
     await video.deleteOne();

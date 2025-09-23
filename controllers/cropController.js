@@ -85,7 +85,10 @@ export async function deleteCrop(req, res) {
        }
        
        // Verify that the authenticated user owns this crop (using MongoDB ObjectID)
-       if (crop.farmerId !== (req.user._id || req.user.id)) {
+       const currentUserId = String(req.user._id || req.user.id);
+       const cropOwnerId = String(crop.farmerId);
+       
+       if (cropOwnerId !== currentUserId) {
            return res.status(403).json({
                message: "You can only delete your own crops"
            });
@@ -143,7 +146,10 @@ export async function updateCrop(req, res) {
         }
         
         // Verify that the authenticated user owns this crop
-        if (existingCrop.farmerId !== (req.user._id || req.user.id)) {
+        const currentUserId = String(req.user._id || req.user.id);
+        const cropOwnerId = String(existingCrop.farmerId);
+        
+        if (cropOwnerId !== currentUserId) {
             return res.status(403).json({
                 message: "You can only update your own crops"
             });
@@ -242,21 +248,112 @@ export async function searchCrops(req, res) {
             });
         }
 
-        const crops = await Crop.find({
+        // Create advanced search criteria
+        const searchCriteria = {
             $or: [
+                // Search by crop name
                 { name: { $regex: searchQuery, $options: 'i' } },
-                { cropID: { $regex: searchQuery, $options: 'i' } },
-                { state: { $regex: searchQuery, $options: 'i' } }
+                // Search by farmer name
+                { farmerName: { $regex: searchQuery, $options: 'i' } },
+                // Search by crop state/status
+                { state: { $regex: searchQuery, $options: 'i' } },
+                // Search by description
+                { description: { $regex: searchQuery, $options: 'i' } }
             ]
+        };
+
+        // If the search query is a number, also search by price ranges and quantity
+        if (!isNaN(searchQuery)) {
+            const numericQuery = parseFloat(searchQuery);
+            searchCriteria.$or.push(
+                // Search by exact price
+                { price: numericQuery },
+                // Search by exact control price
+                { ControlPrice: numericQuery },
+                // Search by exact quantity
+                { quantity: numericQuery },
+                // Search by price range (±10% of searched value)
+                { 
+                    price: {
+                        $gte: numericQuery * 0.9,
+                        $lte: numericQuery * 1.1
+                    }
+                },
+                // Search by control price range (±10% of searched value)
+                { 
+                    ControlPrice: {
+                        $gte: numericQuery * 0.9,
+                        $lte: numericQuery * 1.1
+                    }
+                }
+            );
+        }
+
+        // Execute the search with sorting (most recent first)
+        const crops = await Crop.find(searchCriteria)
+            .sort({ _id: -1 }) // Sort by creation time (newest first)
+            .lean(); // Use lean() for better performance
+
+        // Group results by search relevance
+        const results = {
+            exactMatches: [],
+            partialMatches: [],
+            numericMatches: []
+        };
+
+        const lowerSearchQuery = searchQuery.toLowerCase();
+
+        crops.forEach(crop => {
+            // Check for exact matches
+            if (
+                crop.name?.toLowerCase() === lowerSearchQuery ||
+                crop.farmerName?.toLowerCase() === lowerSearchQuery ||
+                crop.state?.toLowerCase() === lowerSearchQuery
+            ) {
+                results.exactMatches.push(crop);
+            }
+            // Check for numeric matches
+            else if (!isNaN(searchQuery) && (
+                crop.price === parseFloat(searchQuery) ||
+                crop.ControlPrice === parseFloat(searchQuery) ||
+                crop.quantity === parseFloat(searchQuery)
+            )) {
+                results.numericMatches.push(crop);
+            }
+            // Otherwise, it's a partial match
+            else {
+                results.partialMatches.push(crop);
+            }
         });
 
+        // Combine results with exact matches first
+        const sortedResults = [
+            ...results.exactMatches,
+            ...results.numericMatches,
+            ...results.partialMatches
+        ];
+
         res.json({
-            message: "Search completed successfully",
-            count: crops.length,
-            list: crops
+            message: "Advanced search completed successfully",
+            searchQuery: searchQuery,
+            totalCount: crops.length,
+            exactMatches: results.exactMatches.length,
+            partialMatches: results.partialMatches.length,
+            numericMatches: results.numericMatches.length,
+            searchFields: [
+                "Crop Name",
+                "Farmer Name",
+                "State/Status",
+                "Description",
+                "Price",
+                "Control Price",
+                "Quantity"
+            ],
+            list: sortedResults
         });
 
     } catch (error) {
+        console.error("Error in advanced search:", error);
         res.status(500).json({
             message: error.message
         });
@@ -295,4 +392,120 @@ export async function getOwnCrop(req, res) {
         });
     }
     
+}
+
+export async function advancedSearchCrops(req, res) {
+    try {
+        const {
+            name,
+            farmerName,
+            farmerId,
+            state,
+            minPrice,
+            maxPrice,
+            minQuantity,
+            maxQuantity,
+            harvestDateFrom,
+            harvestDateTo,
+            isTransportProvided,
+            sortBy = 'createdAt',
+            sortOrder = 'desc',
+            page = 1,
+            limit = 10
+        } = req.query;
+
+        // Build search criteria object
+        let searchCriteria = {};
+
+        // Text-based searches (case insensitive)
+        if (name) {
+            searchCriteria.name = { $regex: name, $options: 'i' };
+        }
+        
+        if (farmerName) {
+            searchCriteria.farmerName = { $regex: farmerName, $options: 'i' };
+        }
+        
+        if (farmerId) {
+            searchCriteria.farmerId = farmerId;
+        }
+        
+        if (state) {
+            searchCriteria.state = { $regex: state, $options: 'i' };
+        }
+
+        // Price range filtering
+        if (minPrice || maxPrice) {
+            searchCriteria.price = {};
+            if (minPrice) searchCriteria.price.$gte = parseFloat(minPrice);
+            if (maxPrice) searchCriteria.price.$lte = parseFloat(maxPrice);
+        }
+
+        // Quantity range filtering
+        if (minQuantity || maxQuantity) {
+            searchCriteria.quantity = {};
+            if (minQuantity) searchCriteria.quantity.$gte = parseInt(minQuantity);
+            if (maxQuantity) searchCriteria.quantity.$lte = parseInt(maxQuantity);
+        }
+
+        // Date range filtering
+        if (harvestDateFrom || harvestDateTo) {
+            searchCriteria.harvestDate = {};
+            if (harvestDateFrom) searchCriteria.harvestDate.$gte = new Date(harvestDateFrom);
+            if (harvestDateTo) searchCriteria.harvestDate.$lte = new Date(harvestDateTo);
+        }
+
+        // Transport filter
+        if (isTransportProvided !== undefined) {
+            searchCriteria.isTransportProvided = isTransportProvided === 'true';
+        }
+
+        // Pagination setup
+        const pageNumber = parseInt(page);
+        const limitNumber = parseInt(limit);
+        const skip = (pageNumber - 1) * limitNumber;
+
+        // Sorting setup
+        const sortOptions = {};
+        sortOptions[sortBy] = sortOrder === 'desc' ? -1 : 1;
+
+        // Execute search with pagination
+        const [crops, totalCount] = await Promise.all([
+            Crop.find(searchCriteria)
+                .sort(sortOptions)
+                .skip(skip)
+                .limit(limitNumber)
+                .lean(),
+            Crop.countDocuments(searchCriteria)
+        ]);
+
+        // Calculate pagination info
+        const totalPages = Math.ceil(totalCount / limitNumber);
+        const hasNextPage = pageNumber < totalPages;
+        const hasPrevPage = pageNumber > 1;
+
+        res.json({
+            message: "Advanced search completed successfully",
+            searchCriteria: searchCriteria,
+            pagination: {
+                currentPage: pageNumber,
+                totalPages: totalPages,
+                totalItems: totalCount,
+                itemsPerPage: limitNumber,
+                hasNextPage: hasNextPage,
+                hasPrevPage: hasPrevPage
+            },
+            sorting: {
+                sortBy: sortBy,
+                sortOrder: sortOrder
+            },
+            list: crops
+        });
+
+    } catch (error) {
+        console.error("Error in advanced search:", error);
+        res.status(500).json({
+            message: error.message
+        });
+    }
 }
