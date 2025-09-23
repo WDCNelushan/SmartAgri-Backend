@@ -230,18 +230,22 @@ export async function deleteReview(req, res) {
     //   return res.status(403).json({ message: "Not authorized to delete this review" });
     // }
 
-    // Assuming you have `user.role` or similar to check permissions
-const isReviewer = String(review.reviewer._id) === String(userId);
-const isAdmin = req.user.role === 'admin';
-const isAgriOffer = req.user.role === 'aagriOfficer';
+    // Check permissions: reviewer, admin, or agri officer can delete
+    const isReviewer = String(review.reviewer._id) === String(userId);
+    const isAdmin = req.user.role === 'admin';
+    const isAgriOfficer = req.user.role === 'agriOfficer';
 
-if (!isReviewer && !isAdmin && !isAgriOffer) {
-  return res.status(403).json({ message: "Not authorized to delete this review" });
-}
+    if (!isReviewer && !isAdmin && !isAgriOfficer) {
+      return res.status(403).json({ 
+        success: false,
+        message: "Not authorized to delete this review. Only the reviewer, admin, or agricultural officer can delete reviews." 
+      });
+    }
 
     await Review.deleteOne({ _id: reviewId });
 
     res.json({
+      success: true,
       message: "Review deleted successfully",
     });
   } catch (error) {
