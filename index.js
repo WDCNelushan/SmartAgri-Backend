@@ -4,7 +4,6 @@ import mongoose from 'mongoose';
 import jwt from 'jsonwebtoken';
 import dotenv from 'dotenv';
 import cropRouter from './routes/cropRouter.js';
-
 import cors from "cors";
 import UserRouter from './routes/userRouter.js';
 import OfficerRouter from './routes/officerRouter.js';
@@ -15,10 +14,11 @@ import contactUsRouter from "./routes/contactUsRouter.js";
 import addControlPriceRouter from './routes/ControlPriceRouter.js';
 import videoRouter from './routes/videoRouter.js';
 import articleRouter from './routes/articleRouter.js';
+import orderRouter from './routes/orderRouter.js';
+import notificationRouter from './routes/notificationRouter.js';
+import driverRouter from './routes/driverRouter.js';
 import tipRouter from './routes/tipRouter.js';
 import aboutUsRouter from './routes/aboutUsRouter.js';
-
-import orderRouter from './routes/orderRouter.js';
 
 
 
@@ -40,7 +40,6 @@ connection.once("open",()=>{
 })
 
 app.use(bodyParser.json());
-
 app.use("/api/crops", cropRouter);
 app.use("/api/users",UserRouter);
 app.use("/api/officers",OfficerRouter);
@@ -48,14 +47,13 @@ app.use("/api/reviews", reviewRouter);
 app.use("/api/faqs", faqRouter);
 app.use("/api/tickets", ticketRouter);
 app.use("/api/contactUs", contactUsRouter)
-
 app.use("/api/controlprice",addControlPriceRouter);
 app.use("/api/videos", videoRouter);
+app.use("/api/notifications", notificationRouter);
+app.use("/api/drivers", driverRouter);
 app.use("/api/articles", articleRouter);
 app.use("/api/tips", tipRouter);
 app.use("/api/aboutus", aboutUsRouter);
-
-
 app.use("/api/users", UserRouter);
 app.use("/api/orders",orderRouter);
 
