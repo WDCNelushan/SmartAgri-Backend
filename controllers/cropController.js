@@ -509,3 +509,55 @@ export async function advancedSearchCrops(req, res) {
         });
     }
 }
+
+// Update stock quantity endpoint
+export async function updateStock(req, res) {
+    try {
+        const { quantity } = req.body;
+        const cropId = req.params.cropId;
+
+        // Validate quantity
+        if (quantity === undefined || !Number.isInteger(quantity) || quantity < 0) {
+            return res.status(400).json({
+                success: false,
+                message: "Please provide a valid quantity (non-negative integer)"
+            });
+        }
+
+        // Find crop and update quantity
+        const crop = await Crop.findOne({ cropID: cropId });
+        
+        if (!crop) {
+            return res.status(404).json({
+                success: false,
+                message: "Crop not found"
+            });
+        }
+
+        // Store old quantity for response
+        const oldQuantity = crop.quantity;
+        
+        // Update quantity
+        crop.quantity = quantity;
+        await crop.save();
+
+        res.status(200).json({
+            success: true,
+            message: "Stock updated successfully",
+            data: {
+                cropId: crop.cropID,
+                oldQuantity,
+                newQuantity: quantity,
+                updatedAt: new Date(),
+                updatedBy: req.user._id
+            }
+        });
+
+    } catch (error) {
+        res.status(500).json({
+            success: false,
+            message: "Error updating stock",
+            error: error.message
+        });
+    }
+}
