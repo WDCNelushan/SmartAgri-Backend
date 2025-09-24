@@ -8,7 +8,15 @@ import cropRouter from './routes/cropRouter.js';
 import cors from "cors";
 import UserRouter from './routes/userRouter.js';
 import OfficerRouter from './routes/officerRouter.js';
+import reviewRouter from './routes/reviewRouter.js';
+import faqRouter from './routes/faqRouter.js';
+import ticketRouter from "./routes/ticketRouter.js";
+import contactUsRouter from "./routes/contactUsRouter.js";
 import addControlPriceRouter from './routes/ControlPriceRouter.js';
+import videoRouter from './routes/videoRouter.js';
+import articleRouter from './routes/articleRouter.js';
+import tipRouter from './routes/tipRouter.js';
+import aboutUsRouter from './routes/aboutUsRouter.js';
 
 import orderRouter from './routes/orderRouter.js';
 
@@ -22,6 +30,8 @@ app.use(cors());
 
 const mongoUrl = process.env.MONGO_DB_URI;
 
+app.use(cors())
+
 mongoose.connect(mongoUrl,{});
 const connection = mongoose.connection;
 
@@ -34,7 +44,17 @@ app.use(bodyParser.json());
 app.use("/api/crops", cropRouter);
 app.use("/api/users",UserRouter);
 app.use("/api/officers",OfficerRouter);
+app.use("/api/controlprice",ControlPriceRouter);
+app.use("/api/reviews", reviewRouter);
+app.use("/api/faqs", faqRouter);
+app.use("/api/tickets", ticketRouter);
+app.use("/api/contactUs", contactUsRouter)
 app.use("/api/controlprice",addControlPriceRouter);
+app.use("/api/videos", videoRouter);
+app.use("/api/articles", articleRouter);
+app.use("/api/tips", tipRouter);
+app.use("/api/aboutus", aboutUsRouter);
+
 
 app.use("/api/users", UserRouter);
 app.use("/api/orders",orderRouter);

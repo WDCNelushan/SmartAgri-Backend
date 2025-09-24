@@ -57,6 +57,19 @@ const userSchema = mongoose.Schema({
         enum: ['farmer','buyer','driver']
     },
 
+    resetPasswordToken:{
+        type: String
+    },
+
+    resetPasswordExpires: {
+        type: Date
+    },
+
+    lastLogin: {
+        type: Date,
+        default: Date.now // Will update on each login
+    },
+
     //farmer specific information
     farmerDetails:{
         farmPictures:[{
