@@ -13,23 +13,15 @@ const orderSchema = mongoose.Schema({
         required : true
     },
     orderedItems : [
-
         {
-            name : {
-                type : String,
-                required : true
+            cropId: {
+                type: String,
+                required: true,
+                ref: 'Crop'
             },
-            price : {
-                type : Number,
-                required : true
-            },
-            quantity : {
-                type : Number,
-                required : true
-            },
-            image : {
-                type : String,
-                required : true
+            quantity: {
+                type: Number,
+                required: true
             }
         }
     ],
@@ -48,8 +40,30 @@ const orderSchema = mongoose.Schema({
     phone : {
         type : String,
         required : true
+    },
+    driverId: {
+        type: String,
+        ref: 'User',  // References the users collection
+        default: null // Can be null until driver is assigned
+    },
+    deliveryStatus: {
+        type: String,
+        enum: ['pending_pickup', 'picked_up', 'in_transit', 'delivered', 'failed'],
+        default: 'pending_pickup'
+    },
+    assignedAt: {
+        type: Date,
+        default: null  // Will be set when a driver is assigned
     }
 })
+
+// Update assignedAt timestamp when driverId is set
+orderSchema.pre('save', function(next) {
+    if (this.isModified('driverId') && this.driverId) {
+        this.assignedAt = new Date();
+    }
+    next();
+});
 
 const Order = mongoose.model("orders",orderSchema);
 
