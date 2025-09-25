@@ -10,8 +10,8 @@ const orderRouter = express.Router();
 
 orderRouter.post("/",authenticateUser,buyerOnly,createOrder);
 orderRouter.get("/",authenticateUser,getOrders);
-orderRouter.get("/search/:keyword",authenticateUser,buyerOnly,searchOrders);
-orderRouter.put("/:orderId",authenticateUser,farmerOnly,updateOrder);
+orderRouter.get("/search/:keyword",authenticateUser,searchOrders);
+orderRouter.put("/:orderId",authenticateUser,updateOrder);
 orderRouter.delete("/:orderId",authenticateUser,buyerOnly,deleteOrder);
 
 export default orderRouter;

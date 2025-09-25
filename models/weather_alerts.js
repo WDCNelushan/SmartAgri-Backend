@@ -1,41 +1,41 @@
-import mongoose from "mongoose";
+// import mongoose from "mongoose";
 
-const weatherAlertsSchema = new mongoose.Schema({
+// const weatherAlertsSchema = new mongoose.Schema({
 
-   title: { 
-    type: String, 
-    required: true 
-  },             
-  type: { 
-    type: String, 
-    enum: ['daily', 'seasonal'], 
-    required: true 
-  }, 
+//    title: { 
+//     type: String, 
+//     required: true 
+//   },             
+//   type: { 
+//     type: String, 
+//     enum: ['daily', 'seasonal'], 
+//     required: true 
+//   }, 
 
-  description: { 
-    type: String 
-  },           
+//   description: { 
+//     type: String 
+//   },           
 
-  date: { 
-    type: Date, 
-    required: true 
-  },         
+//   date: { 
+//     type: Date, 
+//     required: true 
+//   },         
   
-  alert_level: { 
-    type: String, 
-    enum: ['normal', 'warning', 'severe'], 
-    default: 'normal' 
-  }, 
+//   alert_level: { 
+//     type: String, 
+//     enum: ['normal', 'warning', 'severe'], 
+//     default: 'normal' 
+//   }, 
 
-  created_by: { 
-    type: String, 
-    required: true 
-  }, 
+//   created_by: { 
+//     type: String, 
+//     required: true 
+//   }, 
 
-}, { timestamps: true });
+// }, { timestamps: true });
 
-const WeatherAlerts = mongoose.model("WeatherAlerts", weatherAlertsSchema);
+// const WeatherAlerts = mongoose.model("WeatherAlerts", weatherAlertsSchema);
 
-export default WeatherAlerts;
+// export default WeatherAlerts;
 
 

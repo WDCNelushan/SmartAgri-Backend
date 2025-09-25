@@ -1,16 +1,46 @@
 import Order from "../models/order.js";
+import Crop from "../models/crops.js";
 
 export async function createOrder(req, res) {
     try{
-
       //only buyers can place orders
       if(req.user.role !== 'buyer'){
-
         res.status(403).json({
-
           message : "Only buyers can create orders"
         })
         return
+      }
+
+      const { email, orderedItems, address, phone } = req.body;
+
+      // Check for duplicate order with exact same details
+      const existingOrder = await Order.findOne({
+        email: email,
+        address: address,
+        phone: phone,
+        'orderedItems.cropId': { $all: orderedItems.map(item => item.cropId) },
+        'orderedItems.quantity': { $all: orderedItems.map(item => item.quantity) }
+      });
+
+      if (existingOrder) {
+        return res.status(400).json({
+          message: "Duplicate order detected. This exact order already exists in the system."
+        });
+      }
+
+      // Validate crop existence and available quantity
+      for(let item of orderedItems) {
+        const crop = await Crop.findOne({ cropID: item.cropId });
+        if(!crop) {
+          return res.status(404).json({
+            message: `Crop with ID ${item.cropId} not found`
+          });
+        }
+        if(crop.quantity < item.quantity) {
+          return res.status(400).json({
+            message: `Not enough quantity available for crop ${crop.name}. Available: ${crop.quantity}, Requested: ${item.quantity}`
+          });
+        }
       }
 
 
@@ -56,13 +86,34 @@ export async function createOrder(req, res) {
   }
 
   export async function getOrders(req, res) {
-
     try {
-        
       const orders = await Order.find();
+      
+      // Manually populate crop details
+      const populatedOrders = await Promise.all(orders.map(async (order) => {
+        const orderObj = order.toObject();
+        
+        // Populate each ordered item with crop details
+        orderObj.orderedItems = await Promise.all(orderObj.orderedItems.map(async (item) => {
+          const crop = await Crop.findOne({ cropID: item.cropId });
+          return {
+            ...item,
+            cropDetails: crop ? {
+              name: crop.name,
+              price: crop.price,
+              main_image: crop.main_image,
+              description: crop.description,
+              farmerId: crop.farmerId
+            } : null
+          };
+        }));
+        
+        return orderObj;
+      }));
+      
       res.status(200).json({
-        orderList : orders});
-
+        orderList: populatedOrders
+      });
     } catch (error) {
       console.error(error);
       res.status(500).json({ message: "Error fetching orders", error: error.message });
