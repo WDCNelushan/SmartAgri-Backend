@@ -12,6 +12,7 @@ UserRouter.get("/farmers", authenticateUser, getFarmers); // Get all farmers
 UserRouter.get("/drivers", authenticateUser, getDrivers); // Get all drivers
 UserRouter.post("/forgot-password", forgotPassword);
 UserRouter.post("/reset-password", resetPassword); 
+UserRouter.get("/pending-farmers", authenticateUser, agriOfficerOnly, getPendingFarmers);
 UserRouter.get("/:id", authenticateUser, getUser); //get user by id
 UserRouter.get("/", authenticateUser, adminOnly, getUser); //get all users (admin only)
 UserRouter.patch("/profile", authenticateUser, updateUserProfile);

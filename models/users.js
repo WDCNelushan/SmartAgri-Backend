@@ -65,6 +65,11 @@ const userSchema = mongoose.Schema({
         type: Date
     },
 
+    lastLogin: {
+        type: Date,
+        default: Date.now // Will update on each login
+    },
+
     //farmer specific information
     farmerDetails:{
         farmPictures:[{
