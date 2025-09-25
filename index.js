@@ -39,7 +39,6 @@ app.use(bodyParser.json());
 app.use("/api/crops", cropRouter);
 app.use("/api/users",UserRouter);
 app.use("/api/officers",OfficerRouter);
-app.use("/api/controlprice",ControlPriceRouter);
 app.use("/api/reviews", reviewRouter);
 app.use("/api/faqs", faqRouter);
 app.use("/api/tickets", ticketRouter);

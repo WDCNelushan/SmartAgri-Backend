@@ -25,12 +25,12 @@ addControlPriceRouter.get("/", authenticateUser, getControlPricesAllCrops);
 addControlPriceRouter.get("/search/:query", authenticateUser, searchControlPriceCrops);
 addControlPriceRouter.get("/:ControlPriceID", authenticateUser, getControlPricesCropsID);
 addControlPriceRouter.delete("/:ControlPriceID", authenticateUser, agriOfficerOnly, deleteControlPriceCrops);
-ControlPriceRouter.post("/", authenticateUser, agriOfficerOnly, addControlPriceCrops);
-ControlPriceRouter.get("/", authenticateUser, farmerOnly, getControlPricesAllCrops);
-ControlPriceRouter.get("/search/:query", authenticateUser, searchControlPriceCrops);
-ControlPriceRouter.get("/:ControlPriceID", authenticateUser, getControlPricesCropsID);
-ControlPriceRouter.delete("/:ControlPriceID", authenticateUser, agriOfficerOnly, deleteControlPriceCrops);
-ControlPriceRouter.put("/:ControlPriceID", authenticateUser, agriOfficerOnly, updateControlPriceCrops);
+addControlPriceRouter.post("/", authenticateUser, agriOfficerOnly, addControlPriceCrops);
+addControlPriceRouter.get("/", authenticateUser, farmerOnly, getControlPricesAllCrops);
+addControlPriceRouter.get("/search/:query", authenticateUser, searchControlPriceCrops);
+addControlPriceRouter.get("/:ControlPriceID", authenticateUser, getControlPricesCropsID);
+addControlPriceRouter.delete("/:ControlPriceID", authenticateUser, agriOfficerOnly, deleteControlPriceCrops);
+addControlPriceRouter.put("/:ControlPriceID", authenticateUser, agriOfficerOnly, updateControlPriceCrops);
 
-export default ControlPriceRouter;
+export default addControlPriceRouter;
 
