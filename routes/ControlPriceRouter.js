@@ -22,10 +22,8 @@ addControlPriceRouter.put("/:ControlPriceID",
 
 // Routes without file upload
 addControlPriceRouter.get("/", authenticateUser, getControlPricesAllCrops);
-addControlPriceRouter.get("/search", authenticateUser, searchControlPriceCrops);
 addControlPriceRouter.get("/search/:query", authenticateUser, searchControlPriceCrops);
 addControlPriceRouter.get("/:ControlPriceID", authenticateUser, getControlPricesCropsID);
 addControlPriceRouter.delete("/:ControlPriceID", authenticateUser, agriOfficerOnly, deleteControlPriceCrops);
 
 export default addControlPriceRouter;
-
