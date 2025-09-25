@@ -1,0 +1,921 @@
+{
+	"info": {
+		"_postman_id": "azure-user-image-upload-collection",
+		"name": "SmartAgri - User Image Upload (Azure)",
+		"description": "Collection for testing Azure blob storage integration with user image uploads",
+		"schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+	},
+	"item": [
+		{
+			"name": "Authentication",
+			"item": [
+				{
+					"name": "Login User",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"exec": [
+									"// Store the JWT token for other requests",
+									"if (pm.response.code === 200) {",
+									"    const responseJson = pm.response.json();",
+									"    if (responseJson.token) {",
+									"        pm.environment.set('jwt_token', responseJson.token);",
+									"        pm.environment.set('user_id', responseJson.user.id);",
+									"        console.log('JWT token stored successfully');",
+									"    }",
+									"}",
+									"",
+									"pm.test('Login successful', function () {",
+									"    pm.response.to.have.status(200);",
+									"});",
+									"",
+									"pm.test('Response contains token', function () {",
+									"    const responseJson = pm.response.json();",
+									"    pm.expect(responseJson).to.have.property('token');",
+									"});"
+								],
+								"type": "text/javascript"
+							}
+						}
+					],
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"email\": \"testuser@example.com\",\n  \"password\": \"password123\"\n}"
+						},
+						"url": {
+							"raw": "{{baseURL}}/api/users/login",
+							"host": [
+								"{{baseURL}}"
+							],
+							"path": [
+								"api",
+								"users",
+								"login"
+							]
+						},
+						"description": "Login to get JWT token for authenticated requests"
+					},
+					"response": []
+				}
+			],
+			"description": "Authentication endpoints"
+		},
+		{
+			"name": "User Registration with Images",
+			"item": [
+				{
+					"name": "Register Farmer with Images",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"exec": [
+									"pm.test('User registration successful', function () {",
+									"    pm.response.to.have.status(201);",
+									"});",
+									"",
+									"pm.test('Response contains user data', function () {",
+									"    const responseJson = pm.response.json();",
+									"    pm.expect(responseJson).to.have.property('success', true);",
+									"    pm.expect(responseJson).to.have.property('user');",
+									"    pm.expect(responseJson.user).to.have.property('role', 'farmer');",
+									"});",
+									"",
+									"pm.test('User has proper ID format', function () {",
+									"    const responseJson = pm.response.json();",
+									"    pm.expect(responseJson.user.id).to.be.a('string');",
+									"    pm.expect(responseJson.user.id).to.have.length.above(10);",
+									"});"
+								],
+								"type": "text/javascript"
+							}
+						}
+					],
+					"request": {
+						"method": "POST",
+						"header": [],
+						"body": {
+							"mode": "formdata",
+							"formdata": [
+								{
+									"key": "email",
+									"value": "farmer@example.com",
+									"type": "text"
+								},
+								{
+									"key": "name",
+									"value": "John Farmer",
+									"type": "text"
+								},
+								{
+									"key": "nic",
+									"value": "123456789V",
+									"type": "text"
+								},
+								{
+									"key": "phone",
+									"value": "0771234567",
+									"type": "text"
+								},
+								{
+									"key": "address",
+									"value": "123 Farm Road, Rural Area",
+									"type": "text"
+								},
+								{
+									"key": "district",
+									"value": "Colombo",
+									"type": "text"
+								},
+								{
+									"key": "password",
+									"value": "password123",
+									"type": "text"
+								},
+								{
+									"key": "role",
+									"value": "farmer",
+									"type": "text"
+								},
+								{
+									"key": "profilePicture",
+									"type": "file",
+									"src": [],
+									"description": "Upload a profile picture (JPEG/PNG)"
+								},
+								{
+									"key": "farmPictures",
+									"type": "file",
+									"src": [],
+									"description": "Upload farm pictures (multiple JPEG/PNG files)"
+								}
+							]
+						},
+						"url": {
+							"raw": "{{baseURL}}/api/users",
+							"host": [
+								"{{baseURL}}"
+							],
+							"path": [
+								"api",
+								"users"
+							]
+						},
+						"description": "Register a new farmer with profile picture and farm pictures"
+					},
+					"response": []
+				},
+				{
+					"name": "Register Buyer with Images",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"exec": [
+									"pm.test('User registration successful', function () {",
+									"    pm.response.to.have.status(201);",
+									"});",
+									"",
+									"pm.test('Response contains user data', function () {",
+									"    const responseJson = pm.response.json();",
+									"    pm.expect(responseJson).to.have.property('success', true);",
+									"    pm.expect(responseJson).to.have.property('user');",
+									"    pm.expect(responseJson.user).to.have.property('role', 'buyer');",
+									"});"
+								],
+								"type": "text/javascript"
+							}
+						}
+					],
+					"request": {
+						"method": "POST",
+						"header": [],
+						"body": {
+							"mode": "formdata",
+							"formdata": [
+								{
+									"key": "email",
+									"value": "buyer@example.com",
+									"type": "text"
+								},
+								{
+									"key": "name",
+									"value": "Jane Buyer",
+									"type": "text"
+								},
+								{
+									"key": "nic",
+									"value": "987654321V",
+									"type": "text"
+								},
+								{
+									"key": "phone",
+									"value": "0779876543",
+									"type": "text"
+								},
+								{
+									"key": "address",
+									"value": "456 Market Street",
+									"type": "text"
+								},
+								{
+									"key": "district",
+									"value": "Gampaha",
+									"type": "text"
+								},
+								{
+									"key": "password",
+									"value": "password123",
+									"type": "text"
+								},
+								{
+									"key": "role",
+									"value": "buyer",
+									"type": "text"
+								},
+								{
+									"key": "shopName",
+									"value": "Jane's Fresh Market",
+									"type": "text"
+								},
+								{
+									"key": "profilePicture",
+									"type": "file",
+									"src": [],
+									"description": "Upload a profile picture (JPEG/PNG)"
+								},
+								{
+									"key": "shopPictures",
+									"type": "file",
+									"src": [],
+									"description": "Upload shop pictures (multiple JPEG/PNG files)"
+								}
+							]
+						},
+						"url": {
+							"raw": "{{baseURL}}/api/users",
+							"host": [
+								"{{baseURL}}"
+							],
+							"path": [
+								"api",
+								"users"
+							]
+						},
+						"description": "Register a new buyer with profile picture and shop pictures"
+					},
+					"response": []
+				},
+				{
+					"name": "Register Driver with Images",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"exec": [
+									"pm.test('User registration successful', function () {",
+									"    pm.response.to.have.status(201);",
+									"});",
+									"",
+									"pm.test('Response contains user data', function () {",
+									"    const responseJson = pm.response.json();",
+									"    pm.expect(responseJson).to.have.property('success', true);",
+									"    pm.expect(responseJson).to.have.property('user');",
+									"    pm.expect(responseJson.user).to.have.property('role', 'driver');",
+									"});"
+								],
+								"type": "text/javascript"
+							}
+						}
+					],
+					"request": {
+						"method": "POST",
+						"header": [],
+						"body": {
+							"mode": "formdata",
+							"formdata": [
+								{
+									"key": "email",
+									"value": "driver@example.com",
+									"type": "text"
+								},
+								{
+									"key": "name",
+									"value": "Bob Driver",
+									"type": "text"
+								},
+								{
+									"key": "nic",
+									"value": "456789123V",
+									"type": "text"
+								},
+								{
+									"key": "phone",
+									"value": "0775555555",
+									"type": "text"
+								},
+								{
+									"key": "address",
+									"value": "789 Transport Lane",
+									"type": "text"
+								},
+								{
+									"key": "district",
+									"value": "Kandy",
+									"type": "text"
+								},
+								{
+									"key": "password",
+									"value": "password123",
+									"type": "text"
+								},
+								{
+									"key": "role",
+									"value": "driver",
+									"type": "text"
+								},
+								{
+									"key": "licenseNumber",
+									"value": "B1234567",
+									"type": "text"
+								},
+								{
+									"key": "vehicleType",
+									"value": "Small Truck",
+									"type": "text"
+								},
+								{
+									"key": "numberPlate",
+									"value": "AB-1234",
+									"type": "text"
+								},
+								{
+									"key": "profilePicture",
+									"type": "file",
+									"src": [],
+									"description": "Upload a profile picture (JPEG/PNG)"
+								},
+								{
+									"key": "vehiclePictures",
+									"type": "file",
+									"src": [],
+									"description": "Upload vehicle pictures (multiple JPEG/PNG files)"
+								}
+							]
+						},
+						"url": {
+							"raw": "{{baseURL}}/api/users",
+							"host": [
+								"{{baseURL}}"
+							],
+							"path": [
+								"api",
+								"users"
+							]
+						},
+						"description": "Register a new driver with profile picture and vehicle pictures"
+					},
+					"response": []
+				}
+			],
+			"description": "User registration endpoints with image upload support"
+		},
+		{
+			"name": "Profile Updates with Images",
+			"item": [
+				{
+					"name": "Update Profile Picture",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"exec": [
+									"pm.test('Profile update successful', function () {",
+									"    pm.response.to.have.status(200);",
+									"});",
+									"",
+									"pm.test('Response contains updated user data', function () {",
+									"    const responseJson = pm.response.json();",
+									"    pm.expect(responseJson).to.have.property('success', true);",
+									"    pm.expect(responseJson).to.have.property('user');",
+									"    pm.expect(responseJson.user).to.have.property('profilePic');",
+									"});",
+									"",
+									"pm.test('Profile picture is Azure blob URL', function () {",
+									"    const responseJson = pm.response.json();",
+									"    pm.expect(responseJson.user.profilePic).to.include('blob.core.windows.net');",
+									"});"
+								],
+								"type": "text/javascript"
+							}
+						}
+					],
+					"request": {
+						"method": "PATCH",
+						"header": [
+							{
+								"key": "Authorization",
+								"value": "Bearer {{jwt_token}}",
+								"type": "text"
+							}
+						],
+						"body": {
+							"mode": "formdata",
+							"formdata": [
+								{
+									"key": "name",
+									"value": "Updated Name",
+									"type": "text"
+								},
+								{
+									"key": "profilePicture",
+									"type": "file",
+									"src": [],
+									"description": "Upload a new profile picture (JPEG/PNG)"
+								}
+							]
+						},
+						"url": {
+							"raw": "{{baseURL}}/api/users/profile",
+							"host": [
+								"{{baseURL}}"
+							],
+							"path": [
+								"api",
+								"users",
+								"profile"
+							]
+						},
+						"description": "Update user profile with new profile picture"
+					},
+					"response": []
+				},
+				{
+					"name": "Update Farm Pictures (Farmer)",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"exec": [
+									"pm.test('Profile update successful', function () {",
+									"    pm.response.to.have.status(200);",
+									"});",
+									"",
+									"pm.test('Response contains updated farm pictures', function () {",
+									"    const responseJson = pm.response.json();",
+									"    pm.expect(responseJson).to.have.property('success', true);",
+									"    pm.expect(responseJson.user.farmerDetails).to.have.property('farmPictures');",
+									"    pm.expect(responseJson.user.farmerDetails.farmPictures).to.be.an('array');",
+									"});",
+									"",
+									"pm.test('Farm pictures are Azure blob URLs', function () {",
+									"    const responseJson = pm.response.json();",
+									"    const farmPictures = responseJson.user.farmerDetails.farmPictures;",
+									"    if (farmPictures.length > 0) {",
+									"        pm.expect(farmPictures[0]).to.include('blob.core.windows.net');",
+									"    }",
+									"});"
+								],
+								"type": "text/javascript"
+							}
+						}
+					],
+					"request": {
+						"method": "PATCH",
+						"header": [
+							{
+								"key": "Authorization",
+								"value": "Bearer {{jwt_token}}",
+								"type": "text"
+							}
+						],
+						"body": {
+							"mode": "formdata",
+							"formdata": [
+								{
+									"key": "farmPictures",
+									"type": "file",
+									"src": [],
+									"description": "Upload new farm pictures (multiple JPEG/PNG files)"
+								}
+							]
+						},
+						"url": {
+							"raw": "{{baseURL}}/api/users/profile",
+							"host": [
+								"{{baseURL}}"
+							],
+							"path": [
+								"api",
+								"users",
+								"profile"
+							]
+						},
+						"description": "Update farmer's farm pictures"
+					},
+					"response": []
+				},
+				{
+					"name": "Update Shop Pictures (Buyer)",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"exec": [
+									"pm.test('Profile update successful', function () {",
+									"    pm.response.to.have.status(200);",
+									"});",
+									"",
+									"pm.test('Response contains updated shop pictures', function () {",
+									"    const responseJson = pm.response.json();",
+									"    pm.expect(responseJson).to.have.property('success', true);",
+									"    pm.expect(responseJson.user.buyerDetails).to.have.property('shopPictures');",
+									"    pm.expect(responseJson.user.buyerDetails.shopPictures).to.be.an('array');",
+									"});",
+									"",
+									"pm.test('Shop pictures are Azure blob URLs', function () {",
+									"    const responseJson = pm.response.json();",
+									"    const shopPictures = responseJson.user.buyerDetails.shopPictures;",
+									"    if (shopPictures.length > 0) {",
+									"        pm.expect(shopPictures[0]).to.include('blob.core.windows.net');",
+									"    }",
+									"});"
+								],
+								"type": "text/javascript"
+							}
+						}
+					],
+					"request": {
+						"method": "PATCH",
+						"header": [
+							{
+								"key": "Authorization",
+								"value": "Bearer {{jwt_token}}",
+								"type": "text"
+							}
+						],
+						"body": {
+							"mode": "formdata",
+							"formdata": [
+								{
+									"key": "shopName",
+									"value": "Updated Shop Name",
+									"type": "text"
+								},
+								{
+									"key": "shopPictures",
+									"type": "file",
+									"src": [],
+									"description": "Upload new shop pictures (multiple JPEG/PNG files)"
+								}
+							]
+						},
+						"url": {
+							"raw": "{{baseURL}}/api/users/profile",
+							"host": [
+								"{{baseURL}}"
+							],
+							"path": [
+								"api",
+								"users",
+								"profile"
+							]
+						},
+						"description": "Update buyer's shop pictures"
+					},
+					"response": []
+				},
+				{
+					"name": "Update Vehicle Pictures (Driver)",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"exec": [
+									"pm.test('Profile update successful', function () {",
+									"    pm.response.to.have.status(200);",
+									"});",
+									"",
+									"pm.test('Response contains updated vehicle pictures', function () {",
+									"    const responseJson = pm.response.json();",
+									"    pm.expect(responseJson).to.have.property('success', true);",
+									"    pm.expect(responseJson.user.driverDetails.vehicles[0]).to.have.property('vehiclePictures');",
+									"    pm.expect(responseJson.user.driverDetails.vehicles[0].vehiclePictures).to.be.an('array');",
+									"});",
+									"",
+									"pm.test('Vehicle pictures are Azure blob URLs', function () {",
+									"    const responseJson = pm.response.json();",
+									"    const vehiclePictures = responseJson.user.driverDetails.vehicles[0].vehiclePictures;",
+									"    if (vehiclePictures.length > 0) {",
+									"        pm.expect(vehiclePictures[0]).to.include('blob.core.windows.net');",
+									"    }",
+									"});"
+								],
+								"type": "text/javascript"
+							}
+						}
+					],
+					"request": {
+						"method": "PATCH",
+						"header": [
+							{
+								"key": "Authorization",
+								"value": "Bearer {{jwt_token}}",
+								"type": "text"
+							}
+						],
+						"body": {
+							"mode": "formdata",
+							"formdata": [
+								{
+									"key": "vehicleIndex",
+									"value": "0",
+									"type": "text",
+									"description": "Which vehicle to update (0-based index)"
+								},
+								{
+									"key": "vehiclePictures",
+									"type": "file",
+									"src": [],
+									"description": "Upload new vehicle pictures (multiple JPEG/PNG files)"
+								}
+							]
+						},
+						"url": {
+							"raw": "{{baseURL}}/api/users/profile",
+							"host": [
+								"{{baseURL}}"
+							],
+							"path": [
+								"api",
+								"users",
+								"profile"
+							]
+						},
+						"description": "Update driver's vehicle pictures"
+					},
+					"response": []
+				}
+			],
+			"description": "Profile update endpoints with image upload support"
+		},
+		{
+			"name": "Error Testing",
+			"item": [
+				{
+					"name": "Upload Invalid File Type",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"exec": [
+									"pm.test('Request should fail with invalid file type', function () {",
+									"    pm.response.to.have.status(400);",
+									"});",
+									"",
+									"pm.test('Error message contains file type validation', function () {",
+									"    const responseJson = pm.response.json();",
+									"    pm.expect(responseJson.message).to.include('file');",
+									"});"
+								],
+								"type": "text/javascript"
+							}
+						}
+					],
+					"request": {
+						"method": "POST",
+						"header": [],
+						"body": {
+							"mode": "formdata",
+							"formdata": [
+								{
+									"key": "email",
+									"value": "testinvalid@example.com",
+									"type": "text"
+								},
+								{
+									"key": "name",
+									"value": "Test Invalid",
+									"type": "text"
+								},
+								{
+									"key": "nic",
+									"value": "111222333V",
+									"type": "text"
+								},
+								{
+									"key": "phone",
+									"value": "0771111111",
+									"type": "text"
+								},
+								{
+									"key": "address",
+									"value": "Test Address",
+									"type": "text"
+								},
+								{
+									"key": "district",
+									"value": "Colombo",
+									"type": "text"
+								},
+								{
+									"key": "password",
+									"value": "password123",
+									"type": "text"
+								},
+								{
+									"key": "role",
+									"value": "farmer",
+									"type": "text"
+								},
+								{
+									"key": "profilePicture",
+									"type": "file",
+									"src": [],
+									"description": "Upload a non-image file (PDF, TXT, etc.) to test validation"
+								}
+							]
+						},
+						"url": {
+							"raw": "{{baseURL}}/api/users",
+							"host": [
+								"{{baseURL}}"
+							],
+							"path": [
+								"api",
+								"users"
+							]
+						},
+						"description": "Test file type validation by uploading non-image file"
+					},
+					"response": []
+				},
+				{
+					"name": "Update Profile Without Auth",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"exec": [
+									"pm.test('Request should fail without authentication', function () {",
+									"    pm.response.to.have.status(401);",
+									"});",
+									"",
+									"pm.test('Error message indicates authentication required', function () {",
+									"    const responseJson = pm.response.json();",
+									"    pm.expect(responseJson.message).to.include('token' || 'auth' || 'unauthorized');",
+									"});"
+								],
+								"type": "text/javascript"
+							}
+						}
+					],
+					"request": {
+						"method": "PATCH",
+						"header": [],
+						"body": {
+							"mode": "formdata",
+							"formdata": [
+								{
+									"key": "name",
+									"value": "Test Update",
+									"type": "text"
+								}
+							]
+						},
+						"url": {
+							"raw": "{{baseURL}}/api/users/profile",
+							"host": [
+								"{{baseURL}}"
+							],
+							"path": [
+								"api",
+								"users",
+								"profile"
+							]
+						},
+						"description": "Test authentication requirement for profile updates"
+					},
+					"response": []
+				}
+			],
+			"description": "Error testing and validation"
+		},
+		{
+			"name": "Utility Requests",
+			"item": [
+				{
+					"name": "Get User Profile",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"exec": [
+									"pm.test('Profile retrieved successfully', function () {",
+									"    pm.response.to.have.status(200);",
+									"});",
+									"",
+									"pm.test('Response contains user data', function () {",
+									"    const responseJson = pm.response.json();",
+									"    pm.expect(responseJson).to.have.property('success', true);",
+									"    pm.expect(responseJson).to.have.property('user');",
+									"});",
+									"",
+									"pm.test('User has image URLs', function () {",
+									"    const responseJson = pm.response.json();",
+									"    const user = responseJson.user;",
+									"    ",
+									"    if (user.profilePic) {",
+									"        pm.expect(user.profilePic).to.be.a('string');",
+									"    }",
+									"    ",
+									"    if (user.farmerDetails && user.farmerDetails.farmPictures) {",
+									"        pm.expect(user.farmerDetails.farmPictures).to.be.an('array');",
+									"    }",
+									"    ",
+									"    if (user.buyerDetails && user.buyerDetails.shopPictures) {",
+									"        pm.expect(user.buyerDetails.shopPictures).to.be.an('array');",
+									"    }",
+									"});"
+								],
+								"type": "text/javascript"
+							}
+						}
+					],
+					"request": {
+						"method": "GET",
+						"header": [
+							{
+								"key": "Authorization",
+								"value": "Bearer {{jwt_token}}",
+								"type": "text"
+							}
+						],
+						"url": {
+							"raw": "{{baseURL}}/api/users/{{user_id}}",
+							"host": [
+								"{{baseURL}}"
+							],
+							"path": [
+								"api",
+								"users",
+								"{{user_id}}"
+							]
+						},
+						"description": "Get user profile to verify image URLs"
+					},
+					"response": []
+				}
+			],
+			"description": "Utility requests for verification"
+		}
+	],
+	"event": [
+		{
+			"listen": "prerequest",
+			"script": {
+				"type": "text/javascript",
+				"exec": [
+					"// Set default base URL if not set",
+					"if (!pm.environment.get('baseURL')) {",
+					"    pm.environment.set('baseURL', 'http://localhost:3000');",
+					"}"
+				]
+			}
+		},
+		{
+			"listen": "test",
+			"script": {
+				"type": "text/javascript",
+				"exec": [
+					"// Global test to log response time",
+					"pm.test('Response time is reasonable', function () {",
+					"    pm.expect(pm.response.responseTime).to.be.below(10000);",
+					"});",
+					"",
+					"// Log response for debugging",
+					"console.log('Response Status:', pm.response.code);",
+					"if (pm.response.code >= 400) {",
+					"    console.log('Error Response:', pm.response.text());",
+					"}"
+				]
+			}
+		}
+	],
+	"variable": [
+		{
+			"key": "baseURL",
+			"value": "http://localhost:3000",
+			"type": "string"
+		}
+	]
+}
