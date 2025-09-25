@@ -1,5 +1,4 @@
 import express from 'express';
-
 import {addControlPriceCrops,getControlPricesAllCrops,getControlPricesCropsID,deleteControlPriceCrops,updateControlPriceCrops,searchControlPriceCrops} from "../controllers/ControlPriceController.js";
 import { authenticateUser, agriOfficerOnly, farmerOnly, } from '../middleware/auth.js';
 import upload from '../middleware/upload.js';
@@ -27,6 +26,4 @@ addControlPriceRouter.get("/search/:query", authenticateUser, searchControlPrice
 addControlPriceRouter.get("/:ControlPriceID", authenticateUser, getControlPricesCropsID);
 addControlPriceRouter.delete("/:ControlPriceID", authenticateUser, agriOfficerOnly, deleteControlPriceCrops);
 
-
 export default addControlPriceRouter;
-

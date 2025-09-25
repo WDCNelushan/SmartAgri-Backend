@@ -47,6 +47,10 @@ const officerSchema = mongoose.Schema({
         type: Boolean,
         default: false
     },
+    lastLogin: {
+        type: Date,
+        default: Date.now // Will update on each login
+    },
     role:{
         type: String,
         required: true,

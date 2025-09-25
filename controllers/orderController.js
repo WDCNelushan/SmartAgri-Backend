@@ -1,8 +1,50 @@
 import Order from "../models/order.js";
+import Crop from "../models/crops.js";
 
 export async function createOrder(req, res) {
     try{
+      //only buyers can place orders
+      if(req.user.role !== 'buyer'){
+        res.status(403).json({
+          message : "Only buyers can create orders"
+        })
+        return
+      }
 
+      const { email, orderedItems, address, phone } = req.body;
+
+      // Check for duplicate order with exact same details
+      const existingOrder = await Order.findOne({
+        email: email,
+        address: address,
+        phone: phone,
+        'orderedItems.cropId': { $all: orderedItems.map(item => item.cropId) },
+        'orderedItems.quantity': { $all: orderedItems.map(item => item.quantity) }
+      });
+
+      if (existingOrder) {
+        return res.status(400).json({
+          message: "Duplicate order detected. This exact order already exists in the system."
+        });
+      }
+
+      // Validate crop existence and available quantity
+      for(let item of orderedItems) {
+        const crop = await Crop.findOne({ cropID: item.cropId });
+        if(!crop) {
+          return res.status(404).json({
+            message: `Crop with ID ${item.cropId} not found`
+          });
+        }
+        if(crop.quantity < item.quantity) {
+          return res.status(400).json({
+            message: `Not enough quantity available for crop ${crop.name}. Available: ${crop.quantity}, Requested: ${item.quantity}`
+          });
+        }
+      }
+
+
+// Generate orderId
       const latestOrder = await Order.find().sort({date : -1}).limit(1)
 
       let orderId;
@@ -34,24 +76,6 @@ export async function createOrder(req, res) {
           message : "Order created successfully"
         })
 
-        /*const newProductArray = []
-
-        for(let i = 0; i < newOrderData.orderedItems.length; i++){
-
-          const product = await Crop.findOne({cropID : newOrderData.orderedItems[i].cropID})
-
-          if(product == null){
-
-            res.json({ message : "Crop with ID "+newOrderData.orderedItems[i].cropID+" not found"})
-            return
-          }
-
-          newProductArray[i] = {
-
-            name : product.name,
-            quantity : product.quantity,
-            image : product.images[0]
-          }*/
         }catch(error){
         res.status(500).json({
   
@@ -62,13 +86,34 @@ export async function createOrder(req, res) {
   }
 
   export async function getOrders(req, res) {
-
     try {
-        
       const orders = await Order.find();
+      
+      // Manually populate crop details
+      const populatedOrders = await Promise.all(orders.map(async (order) => {
+        const orderObj = order.toObject();
+        
+        // Populate each ordered item with crop details
+        orderObj.orderedItems = await Promise.all(orderObj.orderedItems.map(async (item) => {
+          const crop = await Crop.findOne({ cropID: item.cropId });
+          return {
+            ...item,
+            cropDetails: crop ? {
+              name: crop.name,
+              price: crop.price,
+              main_image: crop.main_image,
+              description: crop.description,
+              farmerId: crop.farmerId
+            } : null
+          };
+        }));
+        
+        return orderObj;
+      }));
+      
       res.status(200).json({
-        orderList : orders});
-
+        orderList: populatedOrders
+      });
     } catch (error) {
       console.error(error);
       res.status(500).json({ message: "Error fetching orders", error: error.message });
@@ -158,3 +203,32 @@ export async function deleteOrder(req, res) {
     });
   }
 }
+
+// Search orders by any word in orderId, email, status, address, phone, or orderedItems.name
+export async function searchOrders(req, res) {
+  try {
+    const { keyword } = req.params;
+
+    
+    const orders = await Order.find({
+      $or: [
+        { orderId: { $regex: keyword, $options: "i" } },
+        { email: { $regex: keyword, $options: "i" } },
+        { status: { $regex: keyword, $options: "i" } },
+        { address: { $regex: keyword, $options: "i" } },
+        { phone: { $regex: keyword, $options: "i" } },
+        { "orderedItems.name": { $regex: keyword, $options: "i" } }
+      ]
+    });
+
+    res.status(200).json({ results: orders });
+  } catch (error) {
+    res.status(500).json({
+      message: "Order not found",
+      error: error.message
+    });
+  }
+}
+
+
+
