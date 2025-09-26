@@ -230,5 +230,62 @@ export async function searchOrders(req, res) {
   }
 }
 
+// Reassign driver to an order
+export async function reassignDriver(req, res) {
+  try {
+    const { orderId } = req.params;
+    const { newDriverId } = req.body;
+
+    // Validate input
+    if (!newDriverId) {
+      return res.status(400).json({
+        success: false,
+        message: "New driver ID is required"
+      });
+    }
+
+    // Find the order
+    const order = await Order.findOne({ orderId: orderId });
+    
+    if (!order) {
+      return res.status(404).json({
+        success: false,
+        message: "Order not found"
+      });
+    }
+
+    // Store old driver ID for response
+    const oldDriverId = order.driverId;
+
+    // Update driver assignment
+    order.driverId = newDriverId;
+    order.assignedAt = new Date();
+
+    // Reset delivery status to pending_pickup when reassigning
+    order.deliveryStatus = "pending_pickup";
+
+    await order.save();
+
+    res.status(200).json({
+      success: true,
+      message: "Driver reassigned successfully",
+      data: {
+        orderId: order.orderId,
+        oldDriverId: oldDriverId,
+        newDriverId: newDriverId,
+        assignedAt: order.assignedAt,
+        deliveryStatus: order.deliveryStatus
+      }
+    });
+
+  } catch (error) {
+    res.status(500).json({
+      success: false,
+      message: "Error reassigning driver",
+      error: error.message
+    });
+  }
+}
+
 
 

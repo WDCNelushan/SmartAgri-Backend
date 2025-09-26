@@ -1,5 +1,5 @@
 import express from 'express';
-import { createCrop, deleteCrop, getCropById, getCrops, updateCrop, searchCrops, getOwnCrop} from '../controllers/cropController.js';
+import { createCrop, deleteCrop, getCropById, getCrops, updateCrop, searchCrops, getOwnCrop, updateStock} from '../controllers/cropController.js';
 import { authenticateUser, farmerOnly } from '../middleware/auth.js';
 import upload from '../middleware/upload.js';
 
@@ -16,8 +16,11 @@ cropRouter.post("/",
     createCrop
 );
 
+// Stock update endpoint - no farmer restriction
+cropRouter.put("/:cropId/stock", authenticateUser, updateStock);
+
 cropRouter.put("/:cropId", 
-    authenticateUser, 
+    authenticateUser,
     farmerOnly, 
     upload.fields([
         { name: 'main_image', maxCount: 1 },
