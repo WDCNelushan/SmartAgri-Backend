@@ -3,7 +3,7 @@ import azureContentBlobService from '../services/azureContentBlobService.js';
 
 export async function createArticle(req, res){
   try {
-    if (req.user  == 'agriOfficer') {
+    if (req.user.role !== 'agriOfficer') {
       res.status(403).json({
         message: 'Only Agri Officer can publish government articles',
       })
