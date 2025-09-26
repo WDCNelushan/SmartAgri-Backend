@@ -10,6 +10,14 @@ dotenv.config();
 export async function CreateUser(req,res){
 
     try{
+        // Check if req.body exists
+        if (!req.body) {
+            return res.status(400).json({
+                success: false,
+                message: "Request body is missing. Please ensure you're sending form data properly."
+            });
+        }
+
         const {
             email,
             name,
