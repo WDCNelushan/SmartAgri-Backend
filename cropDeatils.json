@@ -1,0 +1,122 @@
+[
+  {
+    "cropID": "CROP001",
+    "farmerId": "FARM001",
+    "name": "Tomato",
+    "vegetableId": "VEG001",
+    "quantity": 150,
+    "harvestDate": "2025-08-20",
+    "expectedPeriod": 10,
+    "isTransportProvided": true,
+    "images": ["tomato1.jpg", "tomato2.jpg"],
+    "state": "NotApprov"
+  },
+  {
+    "cropID": "CROP002",
+    "farmerId": "FARM002",
+    "name": "Carrot",
+    "vegetableId": "VEG002",
+    "quantity": 200,
+    "harvestDate": "2025-08-22",
+    "expectedPeriod": 14,
+    "isTransportProvided": false,
+    "images": ["carrot1.jpg"],
+    "state": "Approv"
+  },
+  {
+    "cropID": "CROP003",
+    "farmerId": "FARM003",
+    "name": "Cabbage",
+    "vegetableId": "VEG003",
+    "quantity": 90,
+    "harvestDate": "2025-08-25",
+    "expectedPeriod": 7,
+    "isTransportProvided": true,
+    "images": ["cabbage.jpg"],
+    "state": "reject"
+  },
+  {
+    "cropID": "CROP004",
+    "farmerId": "FARM004",
+    "name": "Potato",
+    "vegetableId": "VEG004",
+    "quantity": 300,
+    "harvestDate": "2025-09-01",
+    "expectedPeriod": 21,
+    "isTransportProvided": true,
+    "images": ["potato1.jpg", "potato2.jpg"],
+    "state": "Approv"
+  },
+  {
+    "cropID": "CROP005",
+    "farmerId": "FARM005",
+    "name": "Onion",
+    "vegetableId": "VEG005",
+    "quantity": 180,
+    "harvestDate": "2025-09-05",
+    "expectedPeriod": 10,
+    "isTransportProvided": false,
+    "images": ["onion1.jpg"],
+    "state": "NotApprov"
+  },
+  {
+    "cropID": "CROP006",
+    "farmerId": "FARM006",
+    "name": "Chili",
+    "vegetableId": "VEG006",
+    "quantity": 75,
+    "harvestDate": "2025-08-28",
+    "expectedPeriod": 8,
+    "isTransportProvided": false,
+    "images": ["chili1.jpg"],
+    "state": "Approv"
+  },
+  {
+    "cropID": "CROP007",
+    "farmerId": "FARM007",
+    "name": "Spinach",
+    "vegetableId": "VEG007",
+    "quantity": 120,
+    "harvestDate": "2025-09-02",
+    "expectedPeriod": 5,
+    "isTransportProvided": true,
+    "images": ["spinach1.jpg", "spinach2.jpg"],
+    "state": "reject"
+  },
+  {
+    "cropID": "CROP008",
+    "farmerId": "FARM008",
+    "name": "Brinjal",
+    "vegetableId": "VEG008",
+    "quantity": 140,
+    "harvestDate": "2025-08-27",
+    "expectedPeriod": 9,
+    "isTransportProvided": false,
+    "images": ["brinjal.jpg"],
+    "state": "Approv"
+  },
+  {
+    "cropID": "CROP009",
+    "farmerId": "FARM009",
+    "name": "Beetroot",
+    "vegetableId": "VEG009",
+    "quantity": 160,
+    "harvestDate": "2025-09-03",
+    "expectedPeriod": 12,
+    "isTransportProvided": true,
+    "images": ["beetroot1.jpg"],
+    "state": "NotApprov"
+  },
+  {
+    "cropID": "CROP010",
+    "farmerId": "FARM010",
+    "name": "Cucumber",
+    "vegetableId": "VEG010",
+    "quantity": 110,
+    "harvestDate": "2025-08-30",
+    "expectedPeriod": 6,
+    "isTransportProvided": true,
+    "images": ["cucumber1.jpg", "cucumber2.jpg"],
+    "state": "Approv"
+  }
+]
