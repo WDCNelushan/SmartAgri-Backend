@@ -57,7 +57,7 @@ const reviewSchema = new mongoose.Schema({
 reviewSchema.pre(/^find/, function(next) {
     this.populate({
         path: 'reviewer',
-        select: 'name email role' // only fetch neccessary fields
+        select: 'name email role profilePic' // include profilePic in the selection
     });
     next();
 });

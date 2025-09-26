@@ -1,6 +1,42 @@
 import VideoContent from '../models/videoContent.js';
 import azureContentBlobService from '../services/azureContentBlobService.js';
 
+// Validation function to check for special characters
+function validateTextFields(title, description, tags) {
+  const errors = [];
+  
+  // Define allowed characters: letters, numbers, spaces, basic punctuation
+  const allowedCharPattern = /^[a-zA-Z0-9\s.,!?()-]+$/;
+  
+  // Validate title
+  if (title) {
+    if (!allowedCharPattern.test(title)) {
+      errors.push('Title contains special characters. Only letters, numbers, spaces, and basic punctuation (.,!?()-) are allowed.');
+    }
+  }
+  
+  // Validate description
+  if (description) {
+    if (!allowedCharPattern.test(description)) {
+      errors.push('Description contains special characters. Only letters, numbers, spaces, and basic punctuation (.,!?()-) are allowed.');
+    }
+  }
+  
+  // Validate tags
+  if (tags && Array.isArray(tags)) {
+    for (let i = 0; i < tags.length; i++) {
+      const tag = tags[i];
+      if (typeof tag === 'string') {
+        if (!allowedCharPattern.test(tag)) {
+          errors.push(`Tag "${tag}" contains special characters. Only letters, numbers, spaces, and basic punctuation (.,!?()-) are allowed.`);
+        }
+      }
+    }
+  }
+  
+  return errors;
+}
+
 export async function createVideo(req, res){
   try {
     // Only agriofficer can create
@@ -9,6 +45,17 @@ export async function createVideo(req, res){
         message: 'Only Agri Officer can upload tutorial videos'
       })
       return
+    }
+
+    // Validate title, description, and tags for special characters
+    const { title, description, tags } = req.body;
+    const validationErrors = validateTextFields(title, description, tags);
+    
+    if (validationErrors.length > 0) {
+      return res.status(400).json({
+        message: 'Content validation failed',
+        errors: validationErrors
+      });
     }
 
     // Check if both video and thumbnail files are provided
@@ -124,6 +171,17 @@ export async function updateVideo(req, res){
         message: 'Only Agri Officer can update videos'
       })
       return
+    }
+
+    // Validate title, description, and tags for special characters if they are being updated
+    const { title, description, tags } = req.body;
+    const validationErrors = validateTextFields(title, description, tags);
+    
+    if (validationErrors.length > 0) {
+      return res.status(400).json({
+        message: 'Content validation failed',
+        errors: validationErrors
+      });
     }
 
     const video = await VideoContent.findById(req.params.id);

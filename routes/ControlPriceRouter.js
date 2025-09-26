@@ -25,12 +25,5 @@ addControlPriceRouter.get("/", authenticateUser, getControlPricesAllCrops);
 addControlPriceRouter.get("/search/:query", authenticateUser, searchControlPriceCrops);
 addControlPriceRouter.get("/:ControlPriceID", authenticateUser, getControlPricesCropsID);
 addControlPriceRouter.delete("/:ControlPriceID", authenticateUser, agriOfficerOnly, deleteControlPriceCrops);
-addControlPriceRouter.post("/", authenticateUser, agriOfficerOnly, addControlPriceCrops);
-addControlPriceRouter.get("/", authenticateUser, farmerOnly, getControlPricesAllCrops);
-addControlPriceRouter.get("/search/:query", authenticateUser, searchControlPriceCrops);
-addControlPriceRouter.get("/:ControlPriceID", authenticateUser, getControlPricesCropsID);
-addControlPriceRouter.delete("/:ControlPriceID", authenticateUser, agriOfficerOnly, deleteControlPriceCrops);
-addControlPriceRouter.put("/:ControlPriceID", authenticateUser, agriOfficerOnly, updateControlPriceCrops);
 
 export default addControlPriceRouter;
-
