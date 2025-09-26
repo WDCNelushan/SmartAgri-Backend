@@ -33,6 +33,4 @@ UserRouter.patch("/:id/unblock", authenticateUser, adminOnly, unblockUser);
 UserRouter.get("/drivers-available", authenticateUser, buyerOnly, getAvailableDrivers);
 UserRouter.delete("/:id", authenticateUser, deleteUser);
 
-
-
 export default UserRouter;

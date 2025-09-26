@@ -4,20 +4,13 @@ import bcrypt from 'bcrypt';
 import jwt from 'jsonwebtoken';
 import dotenv from 'dotenv';
 import mongoose from "mongoose";
+import azureUserBlobService from "../services/azureUserBlobService.js";
 dotenv.config();
 
 //Register a new user(Farmer,Buyer,Driver)
 export async function CreateUser(req,res){
 
     try{
-        // Check if req.body exists
-        if (!req.body) {
-            return res.status(400).json({
-                success: false,
-                message: "Request body is missing. Please ensure you're sending form data properly."
-            });
-        }
-
         const {
             email,
             name,
@@ -35,6 +28,34 @@ export async function CreateUser(req,res){
             numberPlate,
             vehiclePictures
         } = req.body;
+
+        // Handle image uploads if files are provided
+        let profilePicUrl = req.body.profilePic;
+        let farmPicturesUrls = farmPictures || [];
+        let shopPicturesUrls = shopPictures || [];
+        let vehiclePicturesUrls = vehiclePictures || [];
+
+        // Upload profile picture if file is provided
+        if (req.files && req.files.profilePicture && req.files.profilePicture[0]) {
+            const uploadResult = await azureUserBlobService.uploadProfilePicture(req.files.profilePicture[0], 'temp-user');
+            profilePicUrl = uploadResult.url;
+        }
+
+        // Upload role-specific images if files are provided
+        if (role === 'farmer' && req.files && req.files.farmPictures) {
+            const uploadResults = await azureUserBlobService.uploadFarmPictures(req.files.farmPictures, 'temp-farmer');
+            farmPicturesUrls = uploadResults.map(result => result.url);
+        }
+
+        if (role === 'buyer' && req.files && req.files.shopPictures) {
+            const uploadResults = await azureUserBlobService.uploadShopPictures(req.files.shopPictures, 'temp-buyer');
+            shopPicturesUrls = uploadResults.map(result => result.url);
+        }
+
+        if (role === 'driver' && req.files && req.files.vehiclePictures) {
+            const uploadResults = await azureUserBlobService.uploadVehiclePictures(req.files.vehiclePictures, 'temp-driver');
+            vehiclePicturesUrls = uploadResults.map(result => result.url);
+        }
     
         // Validate common fields
         if(!email || !name || !nic || !phone || !address || !district || !password || !role){
@@ -136,7 +157,7 @@ export async function CreateUser(req,res){
 
         if(role === 'farmer'){
             roleDetails.farmerDetails = {
-                farmPictures : farmPictures || [],
+                farmPictures : farmPicturesUrls,
                 status : 'pending'
             };
         }
@@ -159,7 +180,7 @@ export async function CreateUser(req,res){
 
             roleDetails.buyerDetails = {
                 shopName,
-                shopPictures: shopPictures || []
+                shopPictures: shopPicturesUrls
             };
         }
 
@@ -217,7 +238,7 @@ export async function CreateUser(req,res){
                 vehicles: [{
                 vehicleType,
                 numberPlate: numberPlate.toUpperCase(),
-                vehiclePictures: vehiclePictures || [] 
+                vehiclePictures: vehiclePicturesUrls
                 }]
             };
         }
@@ -232,12 +253,95 @@ export async function CreateUser(req,res){
             address,
             district,
             password: hashedPassword,
-            profilePic: req.body.profilePic,
+            profilePic: profilePicUrl,
             role,
             ...roleDetails
         });
 
         await newUser.save();
+
+        // After successful user creation, re-upload images with actual user ID for better organization
+        if (req.files) {
+            try {
+                let updatedProfilePic = newUser.profilePic;
+                let updatedFarmPictures = newUser.farmerDetails?.farmPictures || [];
+                let updatedShopPictures = newUser.buyerDetails?.shopPictures || [];
+                let updatedVehiclePictures = newUser.driverDetails?.vehicles[0]?.vehiclePictures || [];
+
+                // Re-upload profile picture with actual user ID
+                if (req.files.profilePicture && req.files.profilePicture[0]) {
+                    const uploadResult = await azureUserBlobService.uploadProfilePicture(req.files.profilePicture[0], newUser._id);
+                    updatedProfilePic = uploadResult.url;
+                }
+
+                // Re-upload role-specific images with actual user ID
+                if (role === 'farmer' && req.files.farmPictures) {
+                    const uploadResults = await azureUserBlobService.uploadFarmPictures(req.files.farmPictures, newUser._id);
+                    updatedFarmPictures = uploadResults.map(result => result.url);
+                }
+
+                if (role === 'buyer' && req.files.shopPictures) {
+                    const uploadResults = await azureUserBlobService.uploadShopPictures(req.files.shopPictures, newUser._id);
+                    updatedShopPictures = uploadResults.map(result => result.url);
+                }
+
+                if (role === 'driver' && req.files.vehiclePictures) {
+                    const uploadResults = await azureUserBlobService.uploadVehiclePictures(req.files.vehiclePictures, newUser._id);
+                    updatedVehiclePictures = uploadResults.map(result => result.url);
+                }
+
+                // Update user with new URLs (with proper user ID in path)
+                const updateData = { profilePic: updatedProfilePic };
+                if (role === 'farmer') {
+                    updateData['farmerDetails.farmPictures'] = updatedFarmPictures;
+                }
+                if (role === 'buyer') {
+                    updateData['buyerDetails.shopPictures'] = updatedShopPictures;
+                }
+                if (role === 'driver') {
+                    updateData['driverDetails.vehicles.0.vehiclePictures'] = updatedVehiclePictures;
+                }
+
+                await User.findByIdAndUpdate(newUser._id, updateData);
+
+                // Clean up temporary uploaded files
+                try {
+                    if (profilePicUrl && profilePicUrl !== updatedProfilePic) {
+                        const tempBlobName = azureUserBlobService.extractBlobNameFromUrl(profilePicUrl);
+                        await azureUserBlobService.deleteFile(tempBlobName);
+                    }
+                    
+                    if (role === 'farmer' && farmPicturesUrls.length > 0) {
+                        const tempBlobNames = farmPicturesUrls.filter(url => !updatedFarmPictures.includes(url))
+                            .map(url => azureUserBlobService.extractBlobNameFromUrl(url));
+                        if (tempBlobNames.length > 0) {
+                            await azureUserBlobService.deleteMultipleFiles(tempBlobNames);
+                        }
+                    }
+
+                    if (role === 'buyer' && shopPicturesUrls.length > 0) {
+                        const tempBlobNames = shopPicturesUrls.filter(url => !updatedShopPictures.includes(url))
+                            .map(url => azureUserBlobService.extractBlobNameFromUrl(url));
+                        if (tempBlobNames.length > 0) {
+                            await azureUserBlobService.deleteMultipleFiles(tempBlobNames);
+                        }
+                    }
+
+                    if (role === 'driver' && vehiclePicturesUrls.length > 0) {
+                        const tempBlobNames = vehiclePicturesUrls.filter(url => !updatedVehiclePictures.includes(url))
+                            .map(url => azureUserBlobService.extractBlobNameFromUrl(url));
+                        if (tempBlobNames.length > 0) {
+                            await azureUserBlobService.deleteMultipleFiles(tempBlobNames);
+                        }
+                    }
+                } catch (cleanupError) {
+                    console.warn("Failed to clean up temporary files:", cleanupError.message);
+                }
+
+            } catch (reuploadError) {
+                console.warn("Failed to re-upload images with user ID:", reuploadError.message);
+            }
+        }
 
         res.status(201).json({
             success: true,
@@ -764,6 +868,87 @@ export async function updateUserProfile(req, res) {
             vehicles // Now supports multiple vehicles
         } = req.body;
 
+        // Handle image uploads if files are provided
+        let profilePicUrl = profilePic;
+        let farmPicturesUrls = farmPictures;
+        let shopPicturesUrls = shopPictures;
+        let vehiclePicturesUrls = [];
+
+        // Upload profile picture if file is provided
+        if (req.files && req.files.profilePicture && req.files.profilePicture[0]) {
+            // Delete old profile picture if it exists and is not the default
+            const defaultProfilePic = "https://uxwing.com/wp-content/themes/uxwing/download/peoples-avatars/user-profile-icon.png";
+            if (user.profilePic && user.profilePic !== defaultProfilePic) {
+                try {
+                    const oldImageBlobName = azureUserBlobService.extractBlobNameFromUrl(user.profilePic);
+                    await azureUserBlobService.deleteProfilePicture(oldImageBlobName);
+                } catch (deleteError) {
+                    console.warn("Failed to delete old profile picture:", deleteError.message);
+                }
+            }
+
+            const uploadResult = await azureUserBlobService.uploadProfilePicture(req.files.profilePicture[0], user._id);
+            profilePicUrl = uploadResult.url;
+        }
+
+        // Upload role-specific images if files are provided
+        if (user.role === 'farmer' && req.files && req.files.farmPictures) {
+            // Delete old farm pictures if they exist
+            if (user.farmerDetails.farmPictures && user.farmerDetails.farmPictures.length > 0) {
+                try {
+                    const oldImageBlobNames = user.farmerDetails.farmPictures.map(url => 
+                        azureUserBlobService.extractBlobNameFromUrl(url)
+                    );
+                    await azureUserBlobService.deleteFarmPictures(oldImageBlobNames);
+                } catch (deleteError) {
+                    console.warn("Failed to delete old farm pictures:", deleteError.message);
+                }
+            }
+
+            const uploadResults = await azureUserBlobService.uploadFarmPictures(req.files.farmPictures, user._id);
+            farmPicturesUrls = uploadResults.map(result => result.url);
+        }
+
+        if (user.role === 'buyer' && req.files && req.files.shopPictures) {
+            // Delete old shop pictures if they exist
+            if (user.buyerDetails.shopPictures && user.buyerDetails.shopPictures.length > 0) {
+                try {
+                    const oldImageBlobNames = user.buyerDetails.shopPictures.map(url => 
+                        azureUserBlobService.extractBlobNameFromUrl(url)
+                    );
+                    await azureUserBlobService.deleteShopPictures(oldImageBlobNames);
+                } catch (deleteError) {
+                    console.warn("Failed to delete old shop pictures:", deleteError.message);
+                }
+            }
+
+            const uploadResults = await azureUserBlobService.uploadShopPictures(req.files.shopPictures, user._id);
+            shopPicturesUrls = uploadResults.map(result => result.url);
+        }
+
+        if (user.role === 'driver' && req.files && req.files.vehiclePictures) {
+            const { vehicleIndex } = req.body; // Which vehicle to update
+            const vIndex = parseInt(vehicleIndex) || 0;
+            
+            if (vIndex >= 0 && vIndex < user.driverDetails.vehicles.length) {
+                // Delete old vehicle pictures if they exist
+                const vehicle = user.driverDetails.vehicles[vIndex];
+                if (vehicle.vehiclePictures && vehicle.vehiclePictures.length > 0) {
+                    try {
+                        const oldImageBlobNames = vehicle.vehiclePictures.map(url => 
+                            azureUserBlobService.extractBlobNameFromUrl(url)
+                        );
+                        await azureUserBlobService.deleteVehiclePictures(oldImageBlobNames);
+                    } catch (deleteError) {
+                        console.warn("Failed to delete old vehicle pictures:", deleteError.message);
+                    }
+                }
+
+                const uploadResults = await azureUserBlobService.uploadVehiclePictures(req.files.vehiclePictures, user._id, vIndex);
+                vehiclePicturesUrls = uploadResults.map(result => result.url);
+            }
+        }
+
         // === BLOCK DISALLOWED UPDATES === //
         if (req.body.email || req.body.role) {
             return res.status(400).json({
@@ -862,15 +1047,19 @@ export async function updateUserProfile(req, res) {
         }
 
         // === PROFILE PICTURE === //
-        if (profilePic) {
-            user.profilePic = profilePic;
+        if (profilePicUrl) {
+            user.profilePic = profilePicUrl;
         }
 
         // === FARMER: Update Farm Pictures === //
-        if (user.role === "farmer" && Array.isArray(farmPictures)) {
-            user.farmerDetails.farmPictures = farmPictures
-                .map(pic => pic.trim())
-                .filter(pic => pic && pic.startsWith('http'));
+        if (user.role === "farmer" && farmPicturesUrls) {
+            if (Array.isArray(farmPicturesUrls)) {
+                user.farmerDetails.farmPictures = farmPicturesUrls
+                    .map(pic => pic.trim())
+                    .filter(pic => pic && pic.startsWith('http'));
+            } else {
+                user.farmerDetails.farmPictures = farmPicturesUrls;
+            }
         }
 
         // === BUYER: Update Shop Details === //
@@ -886,10 +1075,14 @@ export async function updateUserProfile(req, res) {
                 user.buyerDetails.shopName = shopName;
             }
 
-            if (Array.isArray(shopPictures)) {
-                user.buyerDetails.shopPictures = shopPictures
-                    .map(pic => pic.trim())
-                    .filter(pic => pic && pic.startsWith('http'));
+            if (shopPicturesUrls) {
+                if (Array.isArray(shopPicturesUrls)) {
+                    user.buyerDetails.shopPictures = shopPicturesUrls
+                        .map(pic => pic.trim())
+                        .filter(pic => pic && pic.startsWith('http'));
+                } else {
+                    user.buyerDetails.shopPictures = shopPicturesUrls;
+                }
             }
         }
 
@@ -944,14 +1137,21 @@ export async function updateUserProfile(req, res) {
                     });
                     if (existingUser) continue;
 
+                    // Use uploaded vehicle pictures if available for this vehicle index
+                    let pictures = [];
+                    const currentIndex = processedVehicles.length;
+                    if (vehiclePicturesUrls.length > 0 && req.body.vehicleIndex == currentIndex) {
+                        pictures = vehiclePicturesUrls;
+                    } else if (Array.isArray(v.vehiclePictures)) {
+                        pictures = v.vehiclePictures
+                            .map(pic => pic.trim())
+                            .filter(pic => pic && pic.startsWith('http'));
+                    }
+
                     processedVehicles.push({
                         vehicleType: v.vehicleType,
                         numberPlate: plate,
-                        vehiclePictures: Array.isArray(v.vehiclePictures)
-                            ? v.vehiclePictures
-                                .map(pic => pic.trim())
-                                .filter(pic => pic && pic.startsWith('http'))
-                            : []
+                        vehiclePictures: pictures
                     });
                 }
 
@@ -1382,6 +1582,8 @@ export async function deleteUser(req, res) {
         });
     }
 }
+
+
 
 //Approve farmer account deletion
 
