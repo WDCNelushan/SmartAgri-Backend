@@ -15,20 +15,6 @@ export async function createFAQ(req, res){
     }
 }
 
-// ✅ Get ALL FAQs (no search)
-// export async function getAFAQs(req, res) {
-//   try {
-//     const faqList = await FAQ.find({});
-//     res.json(faqList);
-//   } catch (error) {
-//     res.status(500).json({
-//       message: error.message
-//     });
-//   }
-// }
-// controllers/faqController.js
-
-// ✅ Unified handler — handles both /api/faqs and /api/faqs?search=term
 export async function getFAQs(req, res) {
   try {
     const { search } = req.query;
@@ -50,8 +36,6 @@ export async function getFAQs(req, res) {
   }
 }
 
-
-// ✅ Search FAQs only (requires search term)
 export async function searchFAQs(req, res) {
   try {
     const { search } = req.query;
