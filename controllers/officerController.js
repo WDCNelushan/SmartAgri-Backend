@@ -1,6 +1,8 @@
 import Officer from "../models/officers.js";
 import User from "../models/users.js";
 import bcrypt from 'bcrypt';
+import jwt from 'jsonwebtoken';
+import azureOfficerBlobService from "../services/azureOfficerBlobService.js";
 
 //Register a new agri officer or another admin (Admin only)
 export async function CreateOfficer(req,res){
@@ -110,7 +112,7 @@ export async function CreateOfficer(req,res){
         });
 
         if(existingOfficer){
-            if(existing.email === email){
+            if(existingOfficer.email === email){
                 return res.status(400).json({
                     success: false,
                     message: "Email already in use"
@@ -133,7 +135,10 @@ export async function CreateOfficer(req,res){
         //Hash password
         const hashedPassword = await bcrypt.hash(password,10);
 
-        //Create new officer
+        // Handle profile picture upload if file is provided
+        let profilePicUrl = req.body.profilePic;
+        
+        //Create new officer first to get the ID
         const newOfficer = new Officer({
             email,
             name,
@@ -142,21 +147,29 @@ export async function CreateOfficer(req,res){
             ...(role === 'agriOfficer' ? { district } : {}),
             password: hashedPassword,
             role,
-            profilePic
+            profilePic: profilePicUrl
         });
 
         await newOfficer.save();
 
+        // Upload profile picture if file is provided and update officer
+        if (req.files && req.files.profilePicture && req.files.profilePicture[0]) {
+            const uploadResult = await azureOfficerBlobService.uploadProfilePicture(req.files.profilePicture[0], newOfficer._id.toString());
+            newOfficer.profilePic = uploadResult.url;
+            await newOfficer.save();
+        }
+
         //Return success response
         res.status(201).json({
             success: true,
-            message: "User created successfully",
+            message: "Officer created successfully",
             officer: {
                 id: newOfficer._id,
                 name: newOfficer.name,
                 email: newOfficer.email,
                 role: newOfficer.role,
-                district:newOfficer.district
+                district: newOfficer.district,
+                profilePic: newOfficer.profilePic
             }
         });
 
@@ -281,7 +294,21 @@ export async function updateOfficerProfile(req, res) {
         }
 
         //Update profile picture
-        if(profilePic){
+        if (req.files && req.files.profilePicture && req.files.profilePicture[0]) {
+            // Delete old profile picture if it exists and is not the default
+            if (officer.profilePic && !officer.profilePic.includes('user-profile-icon.png')) {
+                try {
+                    const oldFileName = azureOfficerBlobService.extractBlobNameFromUrl(officer.profilePic);
+                    await azureOfficerBlobService.deleteProfilePicture(oldFileName);
+                } catch (error) {
+                    console.warn("Could not delete old profile picture:", error.message);
+                }
+            }
+            
+            // Upload new profile picture
+            const uploadResult = await azureOfficerBlobService.uploadProfilePicture(req.files.profilePicture[0], officer._id.toString());
+            officer.profilePic = uploadResult.url;
+        } else if (profilePic) {
             officer.profilePic = profilePic;
         }
 
@@ -452,6 +479,71 @@ export async function getInactiveUsers(req, res) {
     res.status(500).json({
       success: false,
       message: "Failed to fetch inactive users"
+    });
+  }
+}
+
+// Upload or update officer profile picture
+export async function uploadOfficerProfilePicture(req, res) {
+  try {
+    const officer = await Officer.findById(req.user.id);
+
+    if (!officer) {
+      return res.status(404).json({
+        success: false,
+        message: "Officer not found"
+      });
+    }
+
+    if (!req.files || !req.files.profilePicture || !req.files.profilePicture[0]) {
+      return res.status(400).json({
+        success: false,
+        message: "Profile picture file is required"
+      });
+    }
+
+    // Delete old profile picture if it exists and is not the default
+    if (officer.profilePic && !officer.profilePic.includes('user-profile-icon.png')) {
+      try {
+        const oldFileName = azureOfficerBlobService.extractBlobNameFromUrl(officer.profilePic);
+        await azureOfficerBlobService.deleteProfilePicture(oldFileName);
+      } catch (error) {
+        console.warn("Could not delete old profile picture:", error.message);
+      }
+    }
+
+    // Upload new profile picture
+    const uploadResult = await azureOfficerBlobService.uploadProfilePicture(
+      req.files.profilePicture[0], 
+      officer._id.toString()
+    );
+
+    // Update officer with new profile picture URL
+    officer.profilePic = uploadResult.url;
+    await officer.save();
+
+    res.status(200).json({
+      success: true,
+      message: "Profile picture uploaded successfully",
+      profilePicUrl: uploadResult.url,
+      officer: {
+        id: officer._id,
+        name: officer.name,
+        email: officer.email,
+        role: officer.role,
+        nic: officer.nic,
+        phone: officer.phone,
+        district: officer.district,
+        profilePic: officer.profilePic
+      }
+    });
+
+  } catch (error) {
+    console.error("Error uploading officer profile picture:", error);
+    res.status(500).json({
+      success: false,
+      message: "Profile picture upload failed",
+      error: error.message
     });
   }
 }
