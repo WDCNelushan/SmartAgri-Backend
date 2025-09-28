@@ -215,3 +215,177 @@ The collection includes automated tests that check:
 ```
 
 When these are enabled, only users with appropriate roles can access these endpoints.
+
+---
+
+# Officer Image Upload Testing Guide
+
+## Overview
+This guide explains how to test the officer image upload functionality using Azure Blob Storage with Postman.
+
+## Files Created
+1. `postman-collection-officer-image-upload.json` - Complete testing collection for officer image uploads
+2. `postman-environment.json` - Environment variables (already exists)
+
+## Azure Setup Prerequisites
+
+### 1. Environment Variables
+Ensure these environment variables are set in your `.env` file:
+```env
+AZURE_STORAGE_CONNECTION_STRING=your_azure_storage_connection_string
+AZURE_OFFICER_CONTAINER_NAME=officers
+```
+
+### 2. Azure Storage Account
+- Create an Azure Storage Account
+- Get the connection string from Azure Portal
+- The container "officers" will be created automatically
+
+## Setup Instructions
+
+### 1. Import Officer Testing Collection
+1. Open Postman
+2. Click **Import** button
+3. Import `postman-collection-officer-image-upload.json`
+4. Select "SmartAgri Development Environment" in the environment dropdown
+
+### 2. Prepare Test Images
+Prepare test images for upload:
+- **Valid images**: JPEG, PNG, GIF, WebP, BMP files
+- **Size limit**: 5MB for profile pictures
+- **Invalid files**: Text files, PDFs (for error testing)
+
+### 3. Start Your Server
+```bash
+npm start
+```
+Server should be running on `http://localhost:5000`
+
+## Testing Workflow
+
+### Step 1: Authentication
+1. **Login Admin** - Required to create new officers
+   - Update credentials in the request body
+   - Token will be stored as `admin_jwt_token`
+
+2. **Login Officer** - Required to test profile updates
+   - Update credentials for an existing officer
+   - Token will be stored as `officer_jwt_token`
+
+### Step 2: Officer Creation with Images
+Test creating officers with different scenarios:
+
+1. **Create Agri Officer with Profile Picture**
+   - Upload an image file in the `profilePicture` field
+   - Verify Azure blob URL in response
+   - Officer should have `role: "agriOfficer"` and `district` field
+
+2. **Create Admin Officer with Profile Picture**
+   - Same as above but `role: "admin"`
+   - Should NOT have `district` field
+
+3. **Create Officer without Image**
+   - Test fallback to default profile picture
+   - Should get default URL: `user-profile-icon.png`
+
+### Step 3: Profile Updates
+1. **Update Profile with New Image**
+   - Upload new profile picture
+   - Old image should be deleted from Azure (check Azure portal)
+   - New image URL should be returned
+
+2. **Update Profile (Text Only)**
+   - Update name, phone without image
+   - Profile picture should remain unchanged
+
+### Step 4: Dedicated Profile Picture Upload
+1. **Upload Profile Picture Only**
+   - Use the dedicated endpoint: `POST /api/officers/profile-picture`
+   - Should replace existing profile picture
+
+2. **Error Testing**
+   - Try uploading without file (should get 400 error)
+   - Try uploading invalid file type (should get validation error)
+   - Try without authentication (should get 401 error)
+
+## API Endpoints Tested
+
+### Officer Creation
+- `POST /api/officers` - Create new officer with optional profile picture
+
+### Profile Management
+- `PATCH /api/officers/profile` - Update officer profile with optional image
+- `POST /api/officers/profile-picture` - Dedicated profile picture upload
+
+### Authentication (Shared with Users)
+- `POST /api/users/login` - Officer/Admin login (same endpoint as users)
+
+## Expected Responses
+
+### Successful Officer Creation
+```json
+{
+    "success": true,
+    "message": "Officer created successfully",
+    "officer": {
+        "id": "64a5b2c3d4e5f6789a0b1c2d",
+        "name": "Test Officer",
+        "email": "test@smartagri.com",
+        "role": "agriOfficer",
+        "district": "Colombo",
+        "profilePic": "https://yourstorageaccount.blob.core.windows.net/officers/profile-pictures/64a5b2c3d4e5f6789a0b1c2d/uuid.jpg"
+    }
+}
+```
+
+### Successful Profile Picture Upload
+```json
+{
+    "success": true,
+    "message": "Profile picture uploaded successfully",
+    "profilePicUrl": "https://yourstorageaccount.blob.core.windows.net/officers/profile-pictures/64a5b2c3d4e5f6789a0b1c2d/uuid.jpg",
+    "officer": {
+        // officer details with updated profilePic
+    }
+}
+```
+
+## Verification Steps
+
+### 1. Azure Portal Check
+- Go to Azure Storage Account → Containers → officers
+- Verify images are uploaded to correct folder structure:
+  ```
+  officers/
+  └── profile-pictures/
+      └── {officer_id}/
+          └── {uuid}.{extension}
+  ```
+
+### 2. Database Check
+- Verify officer records have correct `profilePic` URLs
+- Check that old URLs are replaced when updating
+
+### 3. File Cleanup
+- When updating profile pictures, old files should be deleted
+- Default profile pictures should not be deleted
+
+## Troubleshooting
+
+### Common Issues
+1. **Azure Connection Failed**: Check `AZURE_STORAGE_CONNECTION_STRING`
+2. **Container Access Denied**: Verify Azure storage permissions
+3. **File Too Large**: Check 5MB limit for profile pictures
+4. **Invalid File Type**: Only image files are allowed
+
+### Debug Tips
+- Check server console for detailed error messages
+- Use Azure Storage Explorer to verify blob operations
+- Monitor network requests in Postman console
+
+## Role Support
+The system supports both officer roles:
+- **agriOfficer**: Agricultural officers (require district)
+- **admin**: System administrators (no district required)
+
+Both roles can upload and update profile pictures with the same functionality.
