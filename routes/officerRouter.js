@@ -5,6 +5,12 @@ import upload from '../middleware/upload.js';
 
 const OfficerRouter = express.Router();
 
+const userImageUpload = upload.fields([
+    { name: 'profilePicture', maxCount: 1 }
+]);
+
+OfficerRouter.post("/",authenticateUser,adminOnly ,userImageUpload, CreateOfficer);
+OfficerRouter.patch("/profile", authenticateUser, updateOfficerProfile);
 // Configure multer for officer profile picture uploads
 const officerImageUpload = upload.fields([
     { name: 'profilePicture', maxCount: 1 }
