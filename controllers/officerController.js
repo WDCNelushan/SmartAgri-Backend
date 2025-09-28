@@ -1,173 +1,197 @@
+//Register a new agri officer or another admin (Admin only)
 import Officer from "../models/officers.js";
 import User from "../models/users.js";
 import bcrypt from 'bcrypt';
+import jwt from 'jsonwebtoken';
+import dotenv from 'dotenv';
+import azureUserBlobService from "../services/azureUserBlobService.js";
 
-//Register a new agri officer or another admin (Admin only)
-export async function CreateOfficer(req,res){
-    try {
-        const {
-            email,
-            name,
-            nic,
-            phone,
-            district,
-            password,
-            profilePic,
-            role,
-        } = req.body;
-    
+dotenv.config();
 
-        // Validate common fields
-        if(!email || !name || !nic || !phone  || !password || !role){
-            return res.status(400).json({
-                success: false,
-                message: "All fields are required"
-            });
-        }
+export async function CreateOfficer(req, res) {
+  try {
+    const {
+      email,
+      name,
+      nic,
+      phone,
+      district,
+      password,
+      role
+    } = req.body;
 
-        //Email validation
-        const emailFormat = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-        if(!emailFormat.test(email)){
-            return res.status(400).json({
-                success: false,
-                message: "Please provide a valid email address"
-            });
-        }
+    // Image URL
+    let profilePicUrl = null;
 
-        //name validation
-        const nameFormat = /^[a-zA-Z\s]+$/;
-        if(!nameFormat.test(name)){
-            return res.status(400).json({
-                success: false,
-                message: "Name can only contain letters and spaces"
-            });
-        }
+    // Upload profile picture if provided
+    if (req.files && req.files.profilePicture && req.files.profilePicture[0]) {
+      const result = await azureUserBlobService.uploadProfilePicture(req.files.profilePicture[0], 'temp-officer');
+      profilePicUrl = result.url;
+    }
 
-        //NIC validation
-        const nicFormat = /^[0-9]{9}[vV]$|^[0-9]{12}$/;
-        if(!nicFormat.test(nic)){
-            return res.status(400).json({
-                success: false,
-                message: "Please provide a valid NIC number"
-            });
-        }
+    // === Validation Section ===
 
-        //Phone validation
-        const phoneFormat = /^07[01245678][0-9]{7}$/;
-        if(!phoneFormat.test(phone)){
-            return res.status(400).json({
-                success: false,
-                message: "Please provide a valid phone number"
-            });
-        }
+    // Common field validation
+    if (!email || !name || !nic || !phone || !password || !role) {
+      return res.status(400).json({
+        success: false,
+        message: "All common fields are required"
+      });
+    }
 
-        // Validate role
-        const validRoles = ['agriOfficer','admin'];
-        if(!validRoles.includes(role)){
-            return res.status(400).json({
-                success: false,
-                message: "Please provide a valid role"
-            });
-        }
+    // Email validation
+    const emailFormat = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+    if (!emailFormat.test(email)) {
+      return res.status(400).json({
+        success: false,
+        message: "Please provide a valid email address"
+      });
+    }
 
-        //Validate districts
-        const validDistricts = [
-            "Colombo", "Gampaha", "Kalutara", "Kandy", "Matale", "Nuwara Eliya", "Galle",
-            "Matara", "Hambantota", "Jaffna", "Kilinochchi", "Mannar", "Vavuniya", "Mullaitivu", "Batticaloa",
-            "Ampara", "Trincomalee", "Kurunegala", "Puttalam", "Anuradhapura", "Polonnaruwa",
-            "Badulla", "Monaragala", "Ratnapura", "Kegalle"
-        ];
+    // Name validation
+    const nameFormat = /^[a-zA-Z\s]+$/;
+    if (!nameFormat.test(name)) {
+      return res.status(400).json({
+        success: false,
+        message: "Name can only contain letters and spaces"
+      });
+    }
 
-        if(role === 'agriOfficer'){
-            if(!district){
-                return res.status(400).json({
-                    success: false,
-                    message: "District is required for Agri Officers"
-                });
-            }
+    // NIC validation
+    const nicFormat = /^[0-9]{9}[vV]$|^[0-9]{12}$/;
+    if (!nicFormat.test(nic)) {
+      return res.status(400).json({
+        success: false,
+        message: "Please provide a valid NIC number"
+      });
+    }
 
-            if(!validDistricts.includes(district)){
-                    return res.status(400).json({
-                        success: false,
-                        message: "Please provide a valid district"
-                    });
-            }
-        }else if (role === 'admin' ){
-            if(district){
-                return res.status(400).json({
-                    success: false,
-                    message: "District is not needed for Admins"
-                });
-            }
-        }
+    // Phone validation
+    const phoneFormat = /^07[01245678][0-9]{7}$/;
+    if (!phoneFormat.test(phone)) {
+      return res.status(400).json({
+        success: false,
+        message: "Please provide a valid phone number"
+      });
+    }
 
-        // Check for duplicates
-        const existingOfficer = await Officer.findOne({
-            $or: [
-                {email : email},
-                {nic : nic},
-                {phone : phone}]
+    // Role validation
+    const validRoles = ['agriOfficer', 'admin'];
+    if (!validRoles.includes(role)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid role. Must be 'agriOfficer' or 'admin'."
+      });
+    }
+
+    // District validation
+    const validDistricts = [
+      "Colombo", "Gampaha", "Kalutara", "Kandy", "Matale", "Nuwara Eliya", "Galle",
+      "Matara", "Hambantota", "Jaffna", "Kilinochchi", "Mannar", "Vavuniya", "Mullaitivu", "Batticaloa",
+      "Ampara", "Trincomalee", "Kurunegala", "Puttalam", "Anuradhapura", "Polonnaruwa",
+      "Badulla", "Monaragala", "Ratnapura", "Kegalle"
+    ];
+
+    if (role === 'agriOfficer') {
+      if (!district) {
+        return res.status(400).json({
+          success: false,
+          message: "District is required for Agri Officers"
         });
-
-        if(existingOfficer){
-            if(existing.email === email){
-                return res.status(400).json({
-                    success: false,
-                    message: "Email already in use"
-                });
-            }
-
-            if(existingOfficer.nic === nic){
-                return res.status(400).json({
-                    message: "NIC already registered"
-                });
-            }
-
-            if(existingOfficer.phone === phone){
-                return res.status(400).json({
-                    message: "Phone number already in use"
-                });
-            }
-        }
-
-        //Hash password
-        const hashedPassword = await bcrypt.hash(password,10);
-
-        //Create new officer
-        const newOfficer = new Officer({
-            email,
-            name,
-            nic,
-            phone,
-            ...(role === 'agriOfficer' ? { district } : {}),
-            password: hashedPassword,
-            role,
-            profilePic
+      }
+      if (!validDistricts.includes(district)) {
+        return res.status(400).json({
+          success: false,
+          message: "Please provide a valid district"
         });
+      }
+    } else if (role === 'admin') {
+      if (district) {
+        return res.status(400).json({
+          success: false,
+          message: "Admin should not have a district assigned"
+        });
+      }
+    }
 
+    // Duplicate check
+    const existingOfficer = await Officer.findOne({
+      $or: [{ email }, { nic }, { phone }]
+    });
+
+    if (existingOfficer) {
+      if (existingOfficer.email === email) {
+        return res.status(400).json({ success: false, message: "Email already in use" });
+      }
+      if (existingOfficer.nic === nic) {
+        return res.status(400).json({ success: false, message: "NIC already registered" });
+      }
+      if (existingOfficer.phone === phone) {
+        return res.status(400).json({ success: false, message: "Phone number already in use" });
+      }
+    }
+
+    // Hash password
+    const hashedPassword = await bcrypt.hash(password, 10);
+
+    // Build officer object
+    const newOfficer = new Officer({
+      email,
+      name,
+      nic,
+      phone,
+      district: role === 'agriOfficer' ? district : undefined,
+      password: hashedPassword,
+      role,
+      profilePic: profilePicUrl
+    });
+
+    await newOfficer.save();
+
+    // Re-upload profile picture with actual officer ID (organized storage)
+    if (req.files && req.files.profilePicture && req.files.profilePicture[0]) {
+      try {
+        const result = await azureUserBlobService.uploadProfilePicture(
+          req.files.profilePicture[0],
+          newOfficer._id
+        );
+
+        // Update officer with final URL
+        newOfficer.profilePic = result.url;
         await newOfficer.save();
 
-        //Return success response
-        res.status(201).json({
-            success: true,
-            message: "User created successfully",
-            officer: {
-                id: newOfficer._id,
-                name: newOfficer.name,
-                email: newOfficer.email,
-                role: newOfficer.role,
-                district:newOfficer.district
-            }
-        });
-
-    }catch(error){
-    console.error("Error during registration:", error);
-        res.status(500).json({
-            success: false,
-            message: "Officer registration failed",
-            error: error.message
-        });
+        // Cleanup temporary file
+        if (profilePicUrl) {
+          const tempBlobName = azureUserBlobService.extractBlobNameFromUrl(profilePicUrl);
+          await azureUserBlobService.deleteFile(tempBlobName);
+        }
+      } catch (uploadError) {
+        console.warn("Failed to re-upload officer profile picture:", uploadError.message);
+        // Proceed with temp URL if re-upload fails
+      }
     }
+
+    // Return success response
+    res.status(201).json({
+      success: true,
+      message: "Officer created successfully",
+      officer: {
+        id: newOfficer._id,
+        name: newOfficer.name,
+        email: newOfficer.email,
+        role: newOfficer.role,
+        district: newOfficer.district
+      }
+    });
+
+  } catch (error) {
+    console.error("Error during officer registration:", error);
+    res.status(500).json({
+      success: false,
+      message: "Officer registration failed",
+      error: error.message
+    });
+  }
 }
 
 // Update Officer profiles

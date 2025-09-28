@@ -5,364 +5,345 @@ import jwt from 'jsonwebtoken';
 import dotenv from 'dotenv';
 import mongoose from "mongoose";
 import azureUserBlobService from "../services/azureUserBlobService.js";
+import { sendApprovalEmail } from "../services/emailServices.js";
 dotenv.config();
 
 //Register a new user(Farmer,Buyer,Driver)
-export async function CreateUser(req,res){
+export async function CreateUser(req, res) {
+  try {
+    const {
+      email,
+      name,
+      nic,
+      phone,
+      address,
+      district,
+      password,
+      role,
+      shopName,
+      licenseNumber,
+      vehicleType,
+      numberPlate
+    } = req.body;
 
-    try{
-        const {
-            email,
-            name,
-            nic,
-            phone,
-            address,
-            district,
-            password,
-            role,
-            shopName,
-            shopPictures,
-            farmPictures,
-            licenseNumber,
-            vehicleType,
-            numberPlate,
-            vehiclePictures
-        } = req.body;
+    // Image URLs
+    let profilePicUrl = null;
+    let farmPicturesUrls = [];
+    let shopPicturesUrls = [];
 
-        // Handle image uploads if files are provided
-        let profilePicUrl = req.body.profilePic;
-        let farmPicturesUrls = farmPictures || [];
-        let shopPicturesUrls = shopPictures || [];
-        let vehiclePicturesUrls = vehiclePictures || [];
-
-        // Upload profile picture if file is provided
-        if (req.files && req.files.profilePicture && req.files.profilePicture[0]) {
-            const uploadResult = await azureUserBlobService.uploadProfilePicture(req.files.profilePicture[0], 'temp-user');
-            profilePicUrl = uploadResult.url;
-        }
-
-        // Upload role-specific images if files are provided
-        if (role === 'farmer' && req.files && req.files.farmPictures) {
-            const uploadResults = await azureUserBlobService.uploadFarmPictures(req.files.farmPictures, 'temp-farmer');
-            farmPicturesUrls = uploadResults.map(result => result.url);
-        }
-
-        if (role === 'buyer' && req.files && req.files.shopPictures) {
-            const uploadResults = await azureUserBlobService.uploadShopPictures(req.files.shopPictures, 'temp-buyer');
-            shopPicturesUrls = uploadResults.map(result => result.url);
-        }
-
-        if (role === 'driver' && req.files && req.files.vehiclePictures) {
-            const uploadResults = await azureUserBlobService.uploadVehiclePictures(req.files.vehiclePictures, 'temp-driver');
-            vehiclePicturesUrls = uploadResults.map(result => result.url);
-        }
-    
-        // Validate common fields
-        if(!email || !name || !nic || !phone || !address || !district || !password || !role){
-            return res.status(400).json({
-                success: false,
-                message: "All common fields are required"
-            });
-        }
-
-        //Email validation
-        const emailFormat = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-        if(!emailFormat.test(email)){
-            return res.status(400).json({
-                success: false,
-                message: "Please provide a valid email address"
-            });
-        }
-
-        //name validation
-        const nameFormat = /^[a-zA-Z\s]+$/;
-        if(!nameFormat.test(name)){
-            return res.status(400).json({
-                success: false,
-                message: "Name can only contain letters and spaces"
-            });
-        }
-
-        //NIC validation
-        const nicFormat = /^[0-9]{9}[vV]$|^[0-9]{12}$/;
-        if(!nicFormat.test(nic)){
-            return res.status(400).json({
-                success: false,
-                message: "Please provide a valid NIC number"
-            });
-        }
-
-        //Phone validation
-        const phoneFormat = /^07[01245678][0-9]{7}$/;
-        if(!phoneFormat.test(phone)){
-            return res.status(400).json({
-                success: false,
-                message: "Please provide a valid phone number"
-            });
-        }
-
-        //District validation
-        const validDistricts = ["Colombo", "Gampaha", "Kalutara", "Kandy", "Matale", "Nuwara Eliya", "Galle",
-        "Matara", "Hambantota", "Jaffna", "Kilinochchi", "Mannar", "Vavuniya", "Mullaitivu", "Batticaloa",
-        "Ampara", "Trincomalee", "Kurunegala", "Puttalam", "Anuradhapura", "Polonnaruwa",
-        "Badulla", "Monaragala", "Ratnapura", "Kegalle"];
-
-        if(!validDistricts.includes(district)){
-                return res.status(400).json({
-                    success: false,
-                    message: "Please provide a valid district"
-                });
-        }
-
-        // Validate role
-        const validRoles = ['farmer','buyer','driver'];
-        if(!validRoles.includes(role)){
-            return res.status(400).json({
-                success: false,
-                message: 'Invalid role. Role must be "farmer", "buyer", or "driver".'
-            });
-        }
-
-        // Check for duplicates
-        const existingUser = await User.findOne({
-            $or: [
-                {email : email},
-                {nic : nic},
-                {phone : phone}]
-        });
-
-        if(existingUser){
-            if(existingUser.email === email){
-                return res.status(400).json({
-                    success: false,
-                    message: "Email already in use"
-                });
-            }
-
-            if(existingUser.nic === nic){
-                return res.status(400).json({
-                    message: "NIC already registered"
-                });
-            }
-
-            if(existingUser.phone === phone){
-                return res.status(400).json({
-                    message: "Phone number already in use"
-                });
-            }
-        }
-
-        //Prepare role-specific data
-        let roleDetails = {};
-
-        if(role === 'farmer'){
-            roleDetails.farmerDetails = {
-                farmPictures : farmPicturesUrls,
-                status : 'pending'
-            };
-        }
-
-        if(role === 'buyer'){
-            if(!shopName){
-                return res.status(400).json({
-                    success: false,
-                    message: "Shop name is required"
-                });
-            }
-
-            const shopNameFormat = /^[A-Za-z\s]+$/;
-            if(!shopNameFormat.test(shopName)){
-                return res.status(400).json({
-                    success: false,
-                    message: "Shop name can only contain letters and spaces"
-                });
-            }
-
-            roleDetails.buyerDetails = {
-                shopName,
-                shopPictures: shopPicturesUrls
-            };
-        }
-
-        if (role === 'driver') {
-            if (!licenseNumber || !vehicleType || !numberPlate) {
-                    return res.status(400).json({
-                        success: false,
-                        message: "Driver must provide license number, vehicle type, and number plate"
-                });
-            }
-
-            // Validate License Number: B + 7 digits (e.g., B1234567)
-            const licenseFormat = /^B\d{7}$/i;
-            if (!licenseFormat.test(licenseNumber)) {
-                return res.status(400).json({
-                    success: false,
-                    message: "License number must be in format B followed by 7 digits"
-                });
-            }
-
-            // Check for duplicate license number
-            const existingDriver = await User.findOne({
-                'driverDetails.licenseNumber': licenseNumber.toUpperCase()
-            });
-
-            if (existingDriver) {
-                return res.status(400).json({
-                    success: false,
-                    message: "License number already registered"
-                });
-            }
-
-            // Validate Vehicle Type
-            const validVehicleTypes = ['Tuk-Tuk', 'Small Truck', 'Pickup Van', 'Lorry/Truck'];
-            if (!validVehicleTypes.includes(vehicleType)) {
-                return res.status(400).json({
-                    success: false,
-                    message: "Invalid vehicle type. Choose from: Tuk-Tuk, Small Truck, Pickup Van, Lorry/Truck"
-                });
-            }
-
-            // Validate Number Plate: XX-0000 or XXX-0000 (e.g., AB-1234)
-            const numberPlateFormat = /^[A-Z]{2,3}-\d{4}$/;
-            if (!numberPlateFormat.test(numberPlate)) {
-                return res.status(400).json({
-                    success: false,
-                    message: "Number plate must be in format XX-0000 or XXX-0000 (e.g., AB-1234)"
-                });
-            }
-
-            // Assign driver details 
-            roleDetails.driverDetails = {
-                licenseNumber: licenseNumber.toUpperCase(), 
-                isAvailable: true,
-                vehicles: [{
-                vehicleType,
-                numberPlate: numberPlate.toUpperCase(),
-                vehiclePictures: vehiclePicturesUrls
-                }]
-            };
-        }
-
-        const hashedPassword = await bcrypt.hash(password,10);
-
-        const newUser = new User ({
-            email,
-            name,
-            nic,
-            phone,
-            address,
-            district,
-            password: hashedPassword,
-            profilePic: profilePicUrl,
-            role,
-            ...roleDetails
-        });
-
-        await newUser.save();
-
-        // After successful user creation, re-upload images with actual user ID for better organization
-        if (req.files) {
-            try {
-                let updatedProfilePic = newUser.profilePic;
-                let updatedFarmPictures = newUser.farmerDetails?.farmPictures || [];
-                let updatedShopPictures = newUser.buyerDetails?.shopPictures || [];
-                let updatedVehiclePictures = newUser.driverDetails?.vehicles[0]?.vehiclePictures || [];
-
-                // Re-upload profile picture with actual user ID
-                if (req.files.profilePicture && req.files.profilePicture[0]) {
-                    const uploadResult = await azureUserBlobService.uploadProfilePicture(req.files.profilePicture[0], newUser._id);
-                    updatedProfilePic = uploadResult.url;
-                }
-
-                // Re-upload role-specific images with actual user ID
-                if (role === 'farmer' && req.files.farmPictures) {
-                    const uploadResults = await azureUserBlobService.uploadFarmPictures(req.files.farmPictures, newUser._id);
-                    updatedFarmPictures = uploadResults.map(result => result.url);
-                }
-
-                if (role === 'buyer' && req.files.shopPictures) {
-                    const uploadResults = await azureUserBlobService.uploadShopPictures(req.files.shopPictures, newUser._id);
-                    updatedShopPictures = uploadResults.map(result => result.url);
-                }
-
-                if (role === 'driver' && req.files.vehiclePictures) {
-                    const uploadResults = await azureUserBlobService.uploadVehiclePictures(req.files.vehiclePictures, newUser._id);
-                    updatedVehiclePictures = uploadResults.map(result => result.url);
-                }
-
-                // Update user with new URLs (with proper user ID in path)
-                const updateData = { profilePic: updatedProfilePic };
-                if (role === 'farmer') {
-                    updateData['farmerDetails.farmPictures'] = updatedFarmPictures;
-                }
-                if (role === 'buyer') {
-                    updateData['buyerDetails.shopPictures'] = updatedShopPictures;
-                }
-                if (role === 'driver') {
-                    updateData['driverDetails.vehicles.0.vehiclePictures'] = updatedVehiclePictures;
-                }
-
-                await User.findByIdAndUpdate(newUser._id, updateData);
-
-                // Clean up temporary uploaded files
-                try {
-                    if (profilePicUrl && profilePicUrl !== updatedProfilePic) {
-                        const tempBlobName = azureUserBlobService.extractBlobNameFromUrl(profilePicUrl);
-                        await azureUserBlobService.deleteFile(tempBlobName);
-                    }
-                    
-                    if (role === 'farmer' && farmPicturesUrls.length > 0) {
-                        const tempBlobNames = farmPicturesUrls.filter(url => !updatedFarmPictures.includes(url))
-                            .map(url => azureUserBlobService.extractBlobNameFromUrl(url));
-                        if (tempBlobNames.length > 0) {
-                            await azureUserBlobService.deleteMultipleFiles(tempBlobNames);
-                        }
-                    }
-
-                    if (role === 'buyer' && shopPicturesUrls.length > 0) {
-                        const tempBlobNames = shopPicturesUrls.filter(url => !updatedShopPictures.includes(url))
-                            .map(url => azureUserBlobService.extractBlobNameFromUrl(url));
-                        if (tempBlobNames.length > 0) {
-                            await azureUserBlobService.deleteMultipleFiles(tempBlobNames);
-                        }
-                    }
-
-                    if (role === 'driver' && vehiclePicturesUrls.length > 0) {
-                        const tempBlobNames = vehiclePicturesUrls.filter(url => !updatedVehiclePictures.includes(url))
-                            .map(url => azureUserBlobService.extractBlobNameFromUrl(url));
-                        if (tempBlobNames.length > 0) {
-                            await azureUserBlobService.deleteMultipleFiles(tempBlobNames);
-                        }
-                    }
-                } catch (cleanupError) {
-                    console.warn("Failed to clean up temporary files:", cleanupError.message);
-                }
-
-            } catch (reuploadError) {
-                console.warn("Failed to re-upload images with user ID:", reuploadError.message);
-            }
-        }
-
-        res.status(201).json({
-            success: true,
-            message: "User created successfully",
-            user: {
-                id: newUser._id,
-                email: newUser.email,
-                name: newUser.name,
-                role: newUser.role,
-                district: newUser.district
-            }
-        });
-
-    }catch(error) {
-        console.error("Error during user registration:", error);
-        res.status(500).json({
-            success: false,
-            message: "User registration failed",
-            error: error.message
-        });
+    // Upload profile picture if provided
+    if (req.files && req.files.profilePicture && req.files.profilePicture[0]) {
+      const result = await azureUserBlobService.uploadProfilePicture(req.files.profilePicture[0], 'temp-user');
+      profilePicUrl = result.url;
     }
+
+    // Upload farm pictures
+    if (role === 'farmer' && req.files && req.files.farmPictures) {
+      const results = await azureUserBlobService.uploadFarmPictures(req.files.farmPictures, 'temp-farmer');
+      farmPicturesUrls = results.map(r => r.url);
+    }
+
+    // Upload shop pictures
+    if (role === 'buyer' && req.files && req.files.shopPictures) {
+      const results = await azureUserBlobService.uploadShopPictures(req.files.shopPictures, 'temp-buyer');
+      shopPicturesUrls = results.map(r => r.url);
+    }
+
+    // Handle vehicle pictures for driver
+    let vehiclePicturesUrls = [];
+    if (role === 'driver' && req.files && req.files.vehiclePictures) {
+      const uploadResults = await azureUserBlobService.uploadVehiclePictures(
+        req.files.vehiclePictures,
+        'temp-driver'
+      );
+      vehiclePicturesUrls = uploadResults.map(r => r.url);
+    }
+
+    // === Validation Section ===
+
+    // Common field validation
+    if (!email || !name || !nic || !phone || !address || !district || !password || !role) {
+      return res.status(400).json({
+        success: false,
+        message: "All common fields are required"
+      });
+    }
+
+    // Email validation
+    const emailFormat = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+    if (!emailFormat.test(email)) {
+      return res.status(400).json({
+        success: false,
+        message: "Please provide a valid email address"
+      });
+    }
+
+    // Name validation
+    const nameFormat = /^[a-zA-Z\s]+$/;
+    if (!nameFormat.test(name)) {
+      return res.status(400).json({
+        success: false,
+        message: "Name can only contain letters and spaces"
+      });
+    }
+
+    // NIC validation
+    const nicFormat = /^[0-9]{9}[vV]$|^[0-9]{12}$/;
+    if (!nicFormat.test(nic)) {
+      return res.status(400).json({
+        success: false,
+        message: "Please provide a valid NIC number"
+      });
+    }
+
+    // Phone validation
+    const phoneFormat = /^07[01245678][0-9]{7}$/;
+    if (!phoneFormat.test(phone)) {
+      return res.status(400).json({
+        success: false,
+        message: "Please provide a valid phone number"
+      });
+    }
+
+    // District validation
+    const validDistricts = [
+      "Colombo", "Gampaha", "Kalutara", "Kandy", "Matale", "Nuwara Eliya", "Galle",
+      "Matara", "Hambantota", "Jaffna", "Kilinochchi", "Mannar", "Vavuniya", "Mullaitivu", "Batticaloa",
+      "Ampara", "Trincomalee", "Kurunegala", "Puttalam", "Anuradhapura", "Polonnaruwa",
+      "Badulla", "Monaragala", "Ratnapura", "Kegalle"
+    ];
+    if (!validDistricts.includes(district)) {
+      return res.status(400).json({
+        success: false,
+        message: "Please provide a valid district"
+      });
+    }
+
+    // Role validation
+    const validRoles = ['farmer', 'buyer', 'driver'];
+    if (!validRoles.includes(role)) {
+      return res.status(400).json({
+        success: false,
+        message: 'Invalid role. Must be farmer, buyer, or driver.'
+      });
+    }
+
+    // Duplicate check
+    const existingUser = await User.findOne({
+      $or: [{ email }, { nic }, { phone }]
+    });
+
+    if (existingUser) {
+      if (existingUser.email === email) {
+        return res.status(400).json({ success: false, message: "Email already in use" });
+      }
+      if (existingUser.nic === nic) {
+        return res.status(400).json({ success: false, message: "NIC already registered" });
+      }
+      if (existingUser.phone === phone) {
+        return res.status(400).json({ success: false, message: "Phone number already in use" });
+      }
+    }
+
+    // Role-specific validations
+    if (role === 'buyer') {
+      if (!shopName) {
+        return res.status(400).json({
+          success: false,
+          message: "Shop name is required"
+        });
+      }
+      if (!/^[A-Za-z\s]+$/.test(shopName)) {
+        return res.status(400).json({
+          success: false,
+          message: "Shop name can only contain letters and spaces"
+        });
+      }
+    }
+
+    if (role === 'driver') {
+      if (!licenseNumber || !/^B\d{7}$/i.test(licenseNumber)) {
+        return res.status(400).json({
+          success: false,
+          message: "License number must be B followed by 7 digits (e.g., B1234567)"
+        });
+      }
+
+      const existingDriver = await User.findOne({
+        'driverDetails.licenseNumber': licenseNumber.toUpperCase()
+      });
+
+      if (existingDriver) {
+        return res.status(400).json({
+          success: false,
+          message: "License number already registered"
+        });
+      }
+
+      // Validate Vehicle Type
+      const validVehicleTypes = ['Tuk-Tuk', 'Small Truck', 'Pickup Van', 'Lorry/Truck'];
+      if (!validVehicleTypes.includes(vehicleType)) {
+        return res.status(400).json({
+          success: false,
+          message: "Invalid vehicle type. Choose from: Tuk-Tuk, Small Truck, Pickup Van, Lorry/Truck"
+        });
+      }
+
+      // Validate Number Plate
+      const numberPlateFormat = /^[A-Z]{2,3}-\d{4}$/;
+      if (!numberPlateFormat.test(numberPlate)) {
+        return res.status(400).json({
+          success: false,
+          message: "Number plate must be in format XX-1234 or XXX-1234 (e.g., AB-1234)"
+        });
+      }
+    }
+
+    // Hash password
+    const hashedPassword = await bcrypt.hash(password, 10);
+
+    // Build user object
+    const newUser = new User({
+      email,
+      name,
+      nic,
+      phone,
+      address,
+      district,
+      password: hashedPassword,
+      profilePic: profilePicUrl,
+      role
+    });
+
+    // Add role-specific details
+    if (role === 'farmer') {
+      newUser.farmerDetails = {
+        farmPictures: farmPicturesUrls,
+        status: 'pending'
+      };
+    }
+
+    if (role === 'buyer') {
+      newUser.buyerDetails = {
+        shopName,
+        shopPictures: shopPicturesUrls
+      };
+    }
+
+    if (role === 'driver') {
+      newUser.driverDetails = {
+        licenseNumber: licenseNumber.toUpperCase(),
+        isAvailable: true,
+        vehicleType,
+        numberPlate: numberPlate.toUpperCase(),
+        vehiclePictures: vehiclePicturesUrls
+      };
+    }
+
+    await newUser.save();
+
+    // Re-upload files with actual user ID (organized storage)
+    if (req.files) {
+      try {
+        const updates = {};
+
+        // Re-upload profile picture
+        if (req.files.profilePicture && req.files.profilePicture[0]) {
+          const result = await azureUserBlobService.uploadProfilePicture(req.files.profilePicture[0], newUser._id);
+          updates.profilePic = result.url;
+        }
+
+        // Re-upload farm pictures
+        if (role === 'farmer' && req.files.farmPictures) {
+          const results = await azureUserBlobService.uploadFarmPictures(req.files.farmPictures, newUser._id);
+          updates['farmerDetails.farmPictures'] = results.map(r => r.url);
+        }
+
+        // Re-upload shop pictures
+        if (role === 'buyer' && req.files.shopPictures) {
+          const results = await azureUserBlobService.uploadShopPictures(req.files.shopPictures, newUser._id);
+          updates['buyerDetails.shopPictures'] = results.map(r => r.url);
+        }
+
+        // Re-upload vehicle pictures
+        if (role === 'driver' && req.files.vehiclePictures) {
+          const results = await azureUserBlobService.uploadVehiclePictures(req.files.vehiclePictures, newUser._id);
+          updates['driverDetails.vehiclePictures'] = results.map(r => r.url);
+        }
+
+        // Apply updates if any
+        if (Object.keys(updates).length > 0) {
+          await User.findByIdAndUpdate(newUser._id, updates);
+        }
+
+        // Cleanup temporary uploads
+        await cleanupTempFiles(
+          profilePicUrl,
+          farmPicturesUrls,
+          shopPicturesUrls,
+          vehiclePicturesUrls,
+          updates
+        );
+
+      } catch (err) {
+        console.warn("Error during re-upload:", err.message);
+      }
+    }
+
+    res.status(201).json({
+      success: true,
+      message: "User created successfully",
+      user: {
+        id: newUser._id,
+        email: newUser.email,
+        name: newUser.name,
+        role: newUser.role,
+        district: newUser.district
+      }
+    });
+
+  } catch (error) {
+    console.error("Registration error:", error);
+    res.status(500).json({
+      success: false,
+      message: "User registration failed",
+      error: error.message
+    });
+  }
+}
+
+// Helper: Clean up temp uploaded files
+async function cleanupTempFiles(profileUrl, farmUrls, shopUrls, vehicleUrls, updatedData) {
+  try {
+    const { azureUserBlobService } = require('../services/azureStorage');
+
+    const deleteFileIfExists = async (url, updatedUrls) => {
+      if (url && (!updatedUrls || !updatedUrls.includes(url))) {
+        const blobName = azureUserBlobService.extractBlobNameFromUrl(url);
+        await azureUserBlobService.deleteFile(blobName);
+      }
+    };
+
+    // Profile pic
+    await deleteFileIfExists(profileUrl, updatedData?.profilePic ? [updatedData.profilePic] : null);
+
+    // Farm pics
+    for (const url of farmUrls) {
+      await deleteFileIfExists(url, updatedData?.['farmerDetails.farmPictures']);
+    }
+
+    // Shop pics
+    for (const url of shopUrls) {
+      await deleteFileIfExists(url, updatedData?.['buyerDetails.shopPictures']);
+    }
+
+    // Vehicle pics
+    for (const url of vehicleUrls) {
+      await deleteFileIfExists(url, updatedData?.['driverDetails.vehiclePictures']);
+    }
+  } catch (err) {
+    console.warn("Cleanup failed:", err.message);
+  }
 }
 
 //Login User
@@ -860,96 +841,43 @@ export async function updateUserProfile(req, res) {
             phone,
             address,
             district,
-            profilePic,
             shopName,
-            shopPictures,
-            farmPictures,
             licenseNumber,
-            vehicles // Now supports multiple vehicles
+            vehicleType,
+            numberPlate
         } = req.body;
 
-        // Handle image uploads if files are provided
-        let profilePicUrl = profilePic;
-        let farmPicturesUrls = farmPictures;
-        let shopPicturesUrls = shopPictures;
-        let vehiclePicturesUrls = [];
+        // === IMAGE UPLOADS (using azureUserBlobService, similar to CreateUser) ===
+        let profilePicUrl = user.profilePic;
+        let farmPicturesUrls = user.farmerDetails?.farmPictures || [];
+        let shopPicturesUrls = user.buyerDetails?.shopPictures || [];
+        let vehiclePicturesUrls = user.driverDetails?.vehiclePictures || [];
 
-        // Upload profile picture if file is provided
+        // Profile picture
         if (req.files && req.files.profilePicture && req.files.profilePicture[0]) {
-            // Delete old profile picture if it exists and is not the default
-            const defaultProfilePic = "https://uxwing.com/wp-content/themes/uxwing/download/peoples-avatars/user-profile-icon.png";
-            if (user.profilePic && user.profilePic !== defaultProfilePic) {
-                try {
-                    const oldImageBlobName = azureUserBlobService.extractBlobNameFromUrl(user.profilePic);
-                    await azureUserBlobService.deleteProfilePicture(oldImageBlobName);
-                } catch (deleteError) {
-                    console.warn("Failed to delete old profile picture:", deleteError.message);
-                }
-            }
-
-            const uploadResult = await azureUserBlobService.uploadProfilePicture(req.files.profilePicture[0], user._id);
-            profilePicUrl = uploadResult.url;
+            const result = await azureUserBlobService.uploadProfilePicture(req.files.profilePicture[0], user._id);
+            profilePicUrl = result.url;
         }
 
-        // Upload role-specific images if files are provided
+        // Farm pictures
         if (user.role === 'farmer' && req.files && req.files.farmPictures) {
-            // Delete old farm pictures if they exist
-            if (user.farmerDetails.farmPictures && user.farmerDetails.farmPictures.length > 0) {
-                try {
-                    const oldImageBlobNames = user.farmerDetails.farmPictures.map(url => 
-                        azureUserBlobService.extractBlobNameFromUrl(url)
-                    );
-                    await azureUserBlobService.deleteFarmPictures(oldImageBlobNames);
-                } catch (deleteError) {
-                    console.warn("Failed to delete old farm pictures:", deleteError.message);
-                }
-            }
-
-            const uploadResults = await azureUserBlobService.uploadFarmPictures(req.files.farmPictures, user._id);
-            farmPicturesUrls = uploadResults.map(result => result.url);
+            const results = await azureUserBlobService.uploadFarmPictures(req.files.farmPictures, user._id);
+            farmPicturesUrls = results.map(r => r.url);
         }
 
+        // Shop pictures
         if (user.role === 'buyer' && req.files && req.files.shopPictures) {
-            // Delete old shop pictures if they exist
-            if (user.buyerDetails.shopPictures && user.buyerDetails.shopPictures.length > 0) {
-                try {
-                    const oldImageBlobNames = user.buyerDetails.shopPictures.map(url => 
-                        azureUserBlobService.extractBlobNameFromUrl(url)
-                    );
-                    await azureUserBlobService.deleteShopPictures(oldImageBlobNames);
-                } catch (deleteError) {
-                    console.warn("Failed to delete old shop pictures:", deleteError.message);
-                }
-            }
-
-            const uploadResults = await azureUserBlobService.uploadShopPictures(req.files.shopPictures, user._id);
-            shopPicturesUrls = uploadResults.map(result => result.url);
+            const results = await azureUserBlobService.uploadShopPictures(req.files.shopPictures, user._id);
+            shopPicturesUrls = results.map(r => r.url);
         }
 
+        // Vehicle pictures
         if (user.role === 'driver' && req.files && req.files.vehiclePictures) {
-            const { vehicleIndex } = req.body; // Which vehicle to update
-            const vIndex = parseInt(vehicleIndex) || 0;
-            
-            if (vIndex >= 0 && vIndex < user.driverDetails.vehicles.length) {
-                // Delete old vehicle pictures if they exist
-                const vehicle = user.driverDetails.vehicles[vIndex];
-                if (vehicle.vehiclePictures && vehicle.vehiclePictures.length > 0) {
-                    try {
-                        const oldImageBlobNames = vehicle.vehiclePictures.map(url => 
-                            azureUserBlobService.extractBlobNameFromUrl(url)
-                        );
-                        await azureUserBlobService.deleteVehiclePictures(oldImageBlobNames);
-                    } catch (deleteError) {
-                        console.warn("Failed to delete old vehicle pictures:", deleteError.message);
-                    }
-                }
-
-                const uploadResults = await azureUserBlobService.uploadVehiclePictures(req.files.vehiclePictures, user._id, vIndex);
-                vehiclePicturesUrls = uploadResults.map(result => result.url);
-            }
+            const results = await azureUserBlobService.uploadVehiclePictures(req.files.vehiclePictures, user._id);
+            vehiclePicturesUrls = results.map(r => r.url);
         }
 
-        // === BLOCK DISALLOWED UPDATES === //
+        // === BLOCK DISALLOWED UPDATES ===
         if (req.body.email || req.body.role) {
             return res.status(400).json({
                 success: false,
@@ -957,11 +885,9 @@ export async function updateUserProfile(req, res) {
             });
         }
 
-        // === ALLOW ADDRESS/DISTRICT UPDATE ONLY FOR NON-FARMERS === //
+        // === ALLOW ADDRESS/DISTRICT UPDATE ONLY FOR NON-FARMERS ===
         if (user.role !== 'farmer') {
-            if (address) {
-                user.address = address;
-            }
+            if (address) user.address = address;
             if (district) {
                 const validDistricts = [
                     "Colombo", "Gampaha", "Kalutara", "Kandy", "Matale", "Nuwara Eliya", "Galle",
@@ -969,7 +895,6 @@ export async function updateUserProfile(req, res) {
                     "Ampara", "Trincomalee", "Kurunegala", "Puttalam", "Anuradhapura", "Polonnaruwa",
                     "Badulla", "Monaragala", "Ratnapura", "Kegalle"
                 ];
-
                 if (!validDistricts.includes(district)) {
                     return res.status(400).json({
                         success: false,
@@ -979,7 +904,6 @@ export async function updateUserProfile(req, res) {
                 user.district = district;
             }
         } else {
-            // Explicitly reject if farmer tries to update address/district
             if (address !== undefined || district !== undefined) {
                 return res.status(403).json({
                     success: false,
@@ -988,7 +912,7 @@ export async function updateUserProfile(req, res) {
             }
         }
 
-        // === NAME UPDATE === //
+        // Name
         if (name) {
             const nameFormat = /^[a-zA-Z\s]+$/;
             if (!nameFormat.test(name)) {
@@ -1000,7 +924,7 @@ export async function updateUserProfile(req, res) {
             user.name = name;
         }
 
-        // === NIC UPDATE === //
+        // NIC
         if (nic) {
             const nicFormat = /^[0-9]{9}[vV]$|^[0-9]{12}$/;
             if (!nicFormat.test(nic)) {
@@ -1009,11 +933,7 @@ export async function updateUserProfile(req, res) {
                     message: "Please provide a valid NIC number"
                 });
             }
-
-            const existingUser = await User.findOne({ 
-                nic, 
-                _id: { $ne: user._id } 
-            });
+            const existingUser = await User.findOne({ nic, _id: { $ne: user._id } });
             if (existingUser) {
                 return res.status(400).json({
                     success: false,
@@ -1023,20 +943,16 @@ export async function updateUserProfile(req, res) {
             user.nic = nic;
         }
 
-        // === PHONE UPDATE === //
+        // Phone
         if (phone) {
-            const phoneFormat = /^07[0123456789]\d{7}$/;
+            const phoneFormat = /^07[01245678][0-9]{7}$/;
             if (!phoneFormat.test(phone)) {
                 return res.status(400).json({
                     success: false,
                     message: "Please provide a valid phone number"
                 });
             }
-
-            const existingUser = await User.findOne({ 
-                phone, 
-                _id: { $ne: user._id } 
-            });
+            const existingUser = await User.findOne({ phone, _id: { $ne: user._id } });
             if (existingUser) {
                 return res.status(400).json({
                     success: false,
@@ -1046,23 +962,15 @@ export async function updateUserProfile(req, res) {
             user.phone = phone;
         }
 
-        // === PROFILE PICTURE === //
-        if (profilePicUrl) {
-            user.profilePic = profilePicUrl;
-        }
+        // Profile picture
+        if (profilePicUrl) user.profilePic = profilePicUrl;
 
-        // === FARMER: Update Farm Pictures === //
+        // === FARMER: Update Farm Pictures ===
         if (user.role === "farmer" && farmPicturesUrls) {
-            if (Array.isArray(farmPicturesUrls)) {
-                user.farmerDetails.farmPictures = farmPicturesUrls
-                    .map(pic => pic.trim())
-                    .filter(pic => pic && pic.startsWith('http'));
-            } else {
-                user.farmerDetails.farmPictures = farmPicturesUrls;
-            }
+            user.farmerDetails.farmPictures = farmPicturesUrls;
         }
 
-        // === BUYER: Update Shop Details === //
+        // === BUYER: Update Shop Details ===
         if (user.role === "buyer") {
             if (shopName) {
                 const shopNameFormat = /^[A-Za-z\s]+$/;
@@ -1074,21 +982,13 @@ export async function updateUserProfile(req, res) {
                 }
                 user.buyerDetails.shopName = shopName;
             }
-
             if (shopPicturesUrls) {
-                if (Array.isArray(shopPicturesUrls)) {
-                    user.buyerDetails.shopPictures = shopPicturesUrls
-                        .map(pic => pic.trim())
-                        .filter(pic => pic && pic.startsWith('http'));
-                } else {
-                    user.buyerDetails.shopPictures = shopPicturesUrls;
-                }
+                user.buyerDetails.shopPictures = shopPicturesUrls;
             }
         }
 
-        // === DRIVER: Update Driver Details with Multiple Vehicles === //
+        // === DRIVER: Update Driver Details (single vehicle) ===
         if (user.role === "driver") {
-            // License Number
             if (licenseNumber) {
                 const licenseFormat = /^B\d{7}$/i;
                 if (!licenseFormat.test(licenseNumber)) {
@@ -1097,12 +997,10 @@ export async function updateUserProfile(req, res) {
                         message: "License number must be B followed by 7 digits (e.g., B1234567)"
                     });
                 }
-
-                const existingUser = await User.findOne({ 
+                const existingUser = await User.findOne({
                     'driverDetails.licenseNumber': licenseNumber.toUpperCase(),
-                    _id: { $ne: user._id } 
+                    _id: { $ne: user._id }
                 });
-
                 if (existingUser) {
                     return res.status(400).json({
                         success: false,
@@ -1111,57 +1009,32 @@ export async function updateUserProfile(req, res) {
                 }
                 user.driverDetails.licenseNumber = licenseNumber.toUpperCase();
             }
-
-            // === MULTIPLE VEHICLES SUPPORT === //
-            if (Array.isArray(vehicles)) {
-                const processedVehicles = [];
-
-                for (let v of vehicles) {
-                    if (!v.vehicleType || !v.numberPlate) continue;
-
-                    const validTypes = ['Tuk-Tuk', 'Small Truck', 'Pickup Van', 'Lorry/Truck'];
-                    if (!validTypes.includes(v.vehicleType)) {
-                        continue; // Skip invalid type
-                    }
-
-                    const plate = v.numberPlate.toUpperCase();
-                    const plateFormat = /^[A-Z]{2,3}-\d{4}$/;
-                    if (!plateFormat.test(plate)) {
-                        continue; // Skip invalid format
-                    }
-
-                    // Check duplicate number plate across users
-                    const existingUser = await User.findOne({ 
-                        'driverDetails.vehicles.numberPlate': plate,
-                        _id: { $ne: user._id } 
-                    });
-                    if (existingUser) continue;
-
-                    // Use uploaded vehicle pictures if available for this vehicle index
-                    let pictures = [];
-                    const currentIndex = processedVehicles.length;
-                    if (vehiclePicturesUrls.length > 0 && req.body.vehicleIndex == currentIndex) {
-                        pictures = vehiclePicturesUrls;
-                    } else if (Array.isArray(v.vehiclePictures)) {
-                        pictures = v.vehiclePictures
-                            .map(pic => pic.trim())
-                            .filter(pic => pic && pic.startsWith('http'));
-                    }
-
-                    processedVehicles.push({
-                        vehicleType: v.vehicleType,
-                        numberPlate: plate,
-                        vehiclePictures: pictures
+            if (vehicleType) {
+                const validVehicleTypes = ['Tuk-Tuk', 'Small Truck', 'Pickup Van', 'Lorry/Truck'];
+                if (!validVehicleTypes.includes(vehicleType)) {
+                    return res.status(400).json({
+                        success: false,
+                        message: "Invalid vehicle type. Choose from: Tuk-Tuk, Small Truck, Pickup Van, Lorry/Truck"
                     });
                 }
-
-                if (processedVehicles.length > 0) {
-                    user.driverDetails.vehicles = processedVehicles;
+                user.driverDetails.vehicleType = vehicleType;
+            }
+            if (numberPlate) {
+                const numberPlateFormat = /^[A-Z]{2,3}-\d{4}$/;
+                if (!numberPlateFormat.test(numberPlate)) {
+                    return res.status(400).json({
+                        success: false,
+                        message: "Number plate must be in format XX-1234 or XXX-1234 (e.g., AB-1234)"
+                    });
                 }
+                user.driverDetails.numberPlate = numberPlate.toUpperCase();
+            }
+            if (vehiclePicturesUrls) {
+                user.driverDetails.vehiclePictures = vehiclePicturesUrls;
             }
         }
 
-        // === SAVE UPDATED USER === //
+        // === SAVE UPDATED USER ===
         const updatedUser = await user.save();
 
         res.status(200).json({
@@ -1285,6 +1158,11 @@ export async function updateFarmerStatus(req, res) {
         //Update status
         farmer.farmerDetails.status = status;
         await farmer.save();
+
+        // Send approval email if approved
+        if (status === 'approved') {
+            await sendApprovalEmail(farmer.email, farmer.name);
+        }
 
         res.status(200).json({
             success: true,
@@ -1583,8 +1461,81 @@ export async function deleteUser(req, res) {
     }
 }
 
+export async function getBlockedUsers(req, res) {
+  try {
+    const users = await User.find({ isBlocked: true }).select('-password');
+    const officers = await Officer.find({ isBlocked: true }).select('-password');
+
+    res.json({ success: true, users, officers });
+  } catch (error) {
+    res.status(500).json({ success: false, message: 'Server error' });
+  }
+}
 
 
+// Get all approved farmers for buyers
+export async function getApprovedFarmersForBuyers(req, res) {
+    try {
+        // Only buyers can access this endpoint
+        if (req.user.role !== "buyer") {
+            return res.status(403).json({
+                success: false,
+                message: "Only buyers can view approved farmers"
+            });
+        }
+
+        // Find all farmers with status 'approved'
+        const farmers = await User.find({
+            role: "farmer",
+            "farmerDetails.status": "approved"
+        }).select("-password");
+
+        return res.status(200).json({
+            success: true,
+            count: farmers.length,
+            farmers
+        });
+    } catch (error) {
+        console.error("Error in getApprovedFarmersForBuyers:", error);
+        return res.status(500).json({
+            success: false,
+            message: "Failed to get approved farmers",
+            error: error.message
+        });
+    }
+}
+
+// Get all available drivers for buyers
+export async function getAvailableDriversForBuyers(req, res) {
+    try {
+        // Only buyers can access this endpoint
+        if (req.user.role !== "buyer") {
+            return res.status(403).json({
+                success: false,
+                message: "Only buyers can view available drivers"
+            });
+        }
+
+        // Find all drivers with isAvailable true
+        const drivers = await User.find({
+            role: "driver",
+            "driverDetails.isAvailable": true
+        }).select("-password");
+
+        return res.status(200).json({
+            success: true,
+            count: drivers.length,
+            drivers
+        });
+    } catch (error) {
+        console.error("Error in getAvailableDriversForBuyers:", error);
+        return res.status(500).json({
+            success: false,
+            message: "Failed to get available drivers",
+            error: error.message
+        });
+    }
+}
 //Approve farmer account deletion
 
 //Deactivate inactive user accounts by admin (last 2 years )
