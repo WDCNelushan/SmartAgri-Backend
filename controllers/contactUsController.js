@@ -110,7 +110,7 @@ export async function replyToContact(req, res) {
     if (!replyMessage || replyMessage.trim().length < 5) {
       return res
         .status(400)
-        .json({ message: "Reply must be at least 5 characters." });
+        .json({ message: "Reply must be at least 10 characters." });
     }
 
     const contact = await ContactUs.findByIdAndUpdate(
