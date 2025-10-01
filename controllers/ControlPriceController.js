@@ -32,6 +32,20 @@ export const addControlPriceCrops = async (req, res) => {
         
     } catch (error) {
         console.error("Error creating control price:", error);
+        
+        // Handle duplicate key errors specifically
+        if (error.code === 11000) {
+            const duplicateField = Object.keys(error.keyPattern || {})[0];
+            const duplicateValue = error.keyValue ? error.keyValue[duplicateField] : 'unknown';
+            
+            return res.status(400).json({
+                message: "Duplicate entry detected",
+                error: `A control price with ${duplicateField}: "${duplicateValue}" already exists`,
+                field: duplicateField,
+                value: duplicateValue
+            });
+        }
+        
         res.status(500).json({
             message: "Error adding control price", 
             error: error.message
