@@ -4,6 +4,8 @@ import User from "../models/users.js";
 import bcrypt from 'bcrypt';
 import jwt from 'jsonwebtoken';
 import dotenv from 'dotenv';
+import crypto from 'crypto';
+import { sendVerificationEmail } from '../services/emailServices.js';
 import azureUserBlobService from "../services/azureUserBlobService.js";
 
 dotenv.config();
@@ -134,6 +136,10 @@ export async function CreateOfficer(req, res) {
     // Hash password
     const hashedPassword = await bcrypt.hash(password, 10);
 
+    // ✅ Generate verification token BEFORE saving
+    const verificationToken = crypto.randomBytes(32).toString('hex');
+    const verificationTokenExpiry = Date.now() + 86400000; // 24 hours
+
     // Build officer object
     const newOfficer = new Officer({
       email,
@@ -143,10 +149,23 @@ export async function CreateOfficer(req, res) {
       district: role === 'agriOfficer' ? district : undefined,
       password: hashedPassword,
       role,
-      profilePic: profilePicUrl
+      profilePic: profilePicUrl,
+      emailVerified: false, // ← Not verified yet
+      verificationToken,
+      verificationTokenExpiry
     });
 
+    // Save officer to DB (only once)
     await newOfficer.save();
+
+    // ✅ Send verification email
+    try {
+      await sendVerificationEmail(newOfficer.email, verificationToken, 'officer'); // userType = 'officer'
+    } catch (emailError) {
+      console.error("Failed to send verification email:", emailError.message);
+      // Don't fail registration — just warn
+      // User can resend verification later
+    }
 
     // Re-upload profile picture with actual officer ID (organized storage)
     if (req.files && req.files.profilePicture && req.files.profilePicture[0]) {
@@ -167,20 +186,21 @@ export async function CreateOfficer(req, res) {
         }
       } catch (uploadError) {
         console.warn("Failed to re-upload officer profile picture:", uploadError.message);
-        // Proceed with temp URL if re-upload fails
+        // Proceed even if re-upload fails
       }
     }
 
     // Return success response
     res.status(201).json({
       success: true,
-      message: "Officer created successfully",
+      message: "Officer created successfully. Please verify your email.",
       officer: {
         id: newOfficer._id,
         name: newOfficer.name,
         email: newOfficer.email,
         role: newOfficer.role,
-        district: newOfficer.district
+        district: newOfficer.district,
+        emailVerified: newOfficer.emailVerified
       }
     });
 
@@ -193,6 +213,55 @@ export async function CreateOfficer(req, res) {
     });
   }
 }
+
+export async function getOfficers(req, res) {
+  try {
+    const { id } = req.params;
+
+    // Validate ObjectId format
+    if (!mongoose.Types.ObjectId.isValid(id)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid officer ID format"
+      });
+    }
+
+    const officer = await Officer.findById(id).select("-password -resetPasswordToken -resetPasswordExpires");
+
+    if (!officer) {
+      return res.status(404).json({
+        success: false,
+        message: "Officer not found"
+      });
+    }
+
+    // Return sanitized officer data
+    return res.status(200).json({
+      success: true,
+      officer: {
+        id: officer._id,
+        name: officer.name,
+        email: officer.email,
+        nic: officer.nic,
+        phone: officer.phone,
+        district: officer.district,
+        role: officer.role,
+        profilePic: officer.profilePic,
+        isBlocked: officer.isBlocked,
+        lastLogin: officer.lastLogin,
+        emailVerified: officer.emailVerified,
+        status: officer.isBlocked ? 'Blocked' : 'Active'
+      }
+    });
+
+  } catch (error) {
+    console.error("Error fetching officer:", error);
+    return res.status(500).json({
+      success: false,
+      message: "Failed to fetch officer profile"
+    });
+  }
+};
 
 // Update Officer profiles
 export async function updateOfficerProfile(req, res) {
@@ -359,45 +428,6 @@ export async function updateOfficerProfile(req, res) {
         res.status(500).json({
             success: false,
             message: "Officer update failed",
-            error: error.message
-        });
-    }
-}
-
-//Email verification
-export async function verifyEmail(req, res) {
-    try {
-        const { token } = req.query;
-        if(!token){
-            return res.status(400).json({
-                success: false,
-                message: "Token is required"
-            });
-        }
-
-        const decoded = jwt.verify(token, process.env.SECRET);
-        const officer = await Officer.findById(decoded.id);
-
-        if (!officer) {
-            return res.status(404).json({
-                success: false,
-                message: "Invalid token"
-            });
-        }
-
-        officer.email = decoded.email;
-        await officer.save();
-
-        res.status(200).json({
-            success: true,
-            message: "Email verified successfully"
-        });
-
-    } catch (error) {
-        console.log("Error in verifyEmail:", error);
-        return res.status(500).json({
-            success: false,
-            message: "Failed to verify email",
             error: error.message
         });
     }
