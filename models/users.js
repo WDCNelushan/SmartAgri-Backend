@@ -65,6 +65,21 @@ const userSchema = mongoose.Schema({
         type: Date
     },
 
+    emailVerified: {
+        type: Boolean,
+        default: false
+    },
+
+    verificationToken: {
+        type: String,
+        default: null
+    },
+
+    verificationTokenExpiry: {  
+        type: Date,
+        default: null
+    },
+
     lastLogin: {
         type: Date,
         default: Date.now // Will update on each login
