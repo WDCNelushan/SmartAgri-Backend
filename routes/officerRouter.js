@@ -1,5 +1,5 @@
 import express from 'express';
-import { CreateOfficer, getInactiveUsers, getOfficers, updateOfficerProfile} from '../controllers/officerController.js'
+import { CreateOfficer, getInactiveUsers, getOfficers, getUserStats, updateOfficerProfile} from '../controllers/officerController.js'
 import { adminOnly, authenticateUser } from '../middleware/auth.js';
 import upload from '../middleware/upload.js';
 
@@ -10,8 +10,9 @@ const userImageUpload = upload.fields([
 ]);
 
 OfficerRouter.post("/",authenticateUser,adminOnly ,userImageUpload, CreateOfficer);
-OfficerRouter.patch("/profile", authenticateUser, updateOfficerProfile);
+OfficerRouter.patch("/profile", authenticateUser,userImageUpload, updateOfficerProfile);
 OfficerRouter.get('/inactive-users', authenticateUser, adminOnly, getInactiveUsers);
+OfficerRouter.get('/user-stats', authenticateUser, adminOnly, getUserStats);
 OfficerRouter.get('/:id', authenticateUser, getOfficers);
 
 export default OfficerRouter;

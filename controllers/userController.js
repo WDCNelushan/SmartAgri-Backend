@@ -6,7 +6,7 @@ import jwt from 'jsonwebtoken';
 import dotenv from 'dotenv';
 import mongoose from "mongoose";
 import azureUserBlobService from "../services/azureUserBlobService.js";
-import { sendApprovalEmail,sendVerificationEmail, sendPasswordResetEmail } from "../services/emailServices.js";
+import { sendApprovalEmail,sendVerificationEmail, sendPasswordResetEmail, sendAccountStatusEmail } from "../services/emailServices.js";
 dotenv.config();
 
 //Create user (farmer,buyer,driver)
@@ -255,7 +255,7 @@ export async function CreateUser(req, res) {
     try {
       await sendVerificationEmail(newUser.email, verificationToken, 'user'); // userType = 'user'
     } catch (emailError) {
-      console.error("Failed to send verification email:", emailError.message);
+      //console.error("Failed to send verification email:", emailError.message);
       // Don't fail registration — just log warning
       // User can resend verification later
     }
@@ -1071,7 +1071,7 @@ export  async function verifyEmail(req, res) {
     if (!user) {
       return res.status(400).json({
         success: false,
-        message: "Invalid or expired verification link"
+        //message: "Invalid or expired verification link"
       });
     }
 
@@ -1219,6 +1219,14 @@ export async function blockUser(req, res) {
     user.isBlocked = true;
     await user.save();
 
+    // Send email notification
+    try {
+      await sendAccountStatusEmail(user.email, 'blocked', user.role);
+    } catch (emailError) {
+      console.warn(`Failed to send block email to ${user.email}:`, emailError.message);
+      // Continue execution — don't fail API just because of email
+    }
+
     res.status(200).json({
       success: true,
       message: `${user.role.charAt(0).toUpperCase() + user.role.slice(1)} blocked successfully`
@@ -1236,61 +1244,82 @@ export async function blockUser(req, res) {
 
 //Unblock user by admin
 export async function unblockUser(req, res) {
-    try {
-        const { id } = req.params;
+  try {
+    const { id } = req.params;
 
-        //Validate objectId
-        if (!mongoose.Types.ObjectId.isValid(id)) {
-            return res.status(400).json({
-                success: false,
-                message: "Invalid user Id"
-            });
-        }
-
-        const admin = await User.findById(req.user.id);
-
-        //Ensure requester is an admin
-        if (!admin || admin.role !== "admin") {
-            return res.status(403).json({
-                success: false,
-                message: "Only admin can unblock users"
-            });
-        }
-
-        //Try to find in User collection
-        let user = await User.findById(id);
-        let isOfficer = false;
-
-        if (!user) {
-            //Try to find in Officer collection
-            user = await Officer.findById(id);
-            if (!user) {
-                return res.status(404).json({
-                    success: false,
-                    message: "User not found"
-                });
-            }
-        }
-
-        user.isBlocked = false;
-        await user.save();
-
-        res.status(200).json({
-            success: true,
-            message: "User unblocked successfully"
-        });
-
-    } catch (error) {
-        console.log("Error in unblockUser:", error);
-        return res.status(500).json({
-            success: false,
-            message: "Failed to unblock user",
-            error: error.message
-        });
+    // Validate ObjectId
+    if (!mongoose.Types.ObjectId.isValid(id)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid user ID"
+      });
     }
+
+    // Get requester (could be User or Officer)
+    let requester = await User.findById(req.user.id);
+    let isRequesterOfficer = false;
+
+    if (!requester) {
+      requester = await Officer.findById(req.user.id);
+      isRequesterOfficer = true;
+    }
+
+    if (!requester) {
+      return res.status(404).json({
+        success: false,
+        message: "Requester not found"
+      });
+    }
+
+    // Ensure requester is admin
+    if (requester.role !== "admin") {
+      return res.status(403).json({
+        success: false,
+        message: "Only admin can unblock users"
+      });
+    }
+
+    // Try to find target user in both collections
+    let targetUser = await User.findById(id);
+    let isTargetOfficer = false;
+
+    if (!targetUser) {
+      targetUser = await Officer.findById(id);
+      isTargetOfficer = true;
+    }
+
+    if (!targetUser) {
+      return res.status(404).json({
+        success: false,
+        message: "User not found"
+      });
+    }
+
+    // Unblock user
+    targetUser.isBlocked = false;
+    await targetUser.save();
+
+     // Send email notification
+    try {
+      await sendAccountStatusEmail(targetUser.email, 'unblocked', targetUser.role);
+    } catch (emailError) {
+      console.warn(`Failed to send unblock email to ${targetUser.email}:`, emailError.message);
+    }
+
+    return res.status(200).json({
+      success: true,
+      message: "User unblocked successfully"
+    });
+
+  } catch (error) {
+    console.error("Error in unblockUser:", error);
+    return res.status(500).json({
+      success: false,
+      message: "Failed to unblock user",
+      error: error.message
+    });
+  }
 }
-
-
 //I added these two functions for complete my review management. If there are any conflicts, sry......
 //Do not dare to delete.... -_-
 

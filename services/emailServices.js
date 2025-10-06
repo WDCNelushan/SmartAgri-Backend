@@ -1,6 +1,7 @@
+// emailServices.js
+
 import nodemailer from 'nodemailer';
 
-// Configure transporter (Gmail example)
 const transporter = nodemailer.createTransport({
   service: 'gmail',
   auth: {
@@ -8,6 +9,7 @@ const transporter = nodemailer.createTransport({
     pass: process.env.EMAIL_APP_PASS
   }
 });
+
 
 export async function sendApprovalEmail(userEmail, userName) {
   const mailOptions = {
@@ -115,6 +117,116 @@ export async function sendPasswordResetEmail(email, token) {
     return true;
   } catch (error) {
     console.error("Error sending password reset email:", error);
+    return false;
+  }
+}
+
+// === NEW FUNCTIONS: BLOCK / UNBLOCK EMAILS ===
+// Added without modifying any existing code
+
+// Template for blocked account
+function getBlockEmailHtml(role) {
+  return `
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Your Account Has Been Deactivated</title>
+  <style>
+    body { font-family: 'Segoe UI', sans-serif; background: #f8f9fa; color: #333; line-height: 1.6; }
+    .container { max-width: 600px; margin: 30px auto; padding: 30px; background: white; border-radius: 12px; box-shadow: 0 4px 12px rgba(0,0,0,0.1); }
+    .header { text-align: center; color: #d32f2f; }
+    .content { margin: 20px 0; }
+    .footer { margin-top: 30px; font-size: 0.9em; color: #666; text-align: center; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="header">
+      <h2>⚠️ Account Deactivated</h2>
+    </div>
+    <div class="content">
+      <p>Dear Valued ${role.charAt(0).toUpperCase() + role.slice(1)},</p>
+      <p>We regret to inform you that your SmartAgri account has been deactivated by the administrator.</p>
+      <p>If you believe this is a mistake, please contact support at <a href="mailto:support@smartagri.lk">support@smartagri.lk</a>.</p>
+      <p>Thank you for being part of our community.</p>
+    </div>
+    <div class="footer">
+      &copy; ${new Date().getFullYear()} SmartAgri. All rights reserved.
+    </div>
+  </div>
+</body>
+</html>`;
+}
+
+// Template for unblocked account
+function getUnblockEmailHtml(role) {
+  return `
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Your Account Has Been Reactivated</title>
+  <style>
+    body { font-family: 'Segoe UI', sans-serif; background: #f8f9fa; color: #333; line-height: 1.6; }
+    .container { max-width: 600px; margin: 30px auto; padding: 30px; background: white; border-radius: 12px; box-shadow: 0 4px 12px rgba(0,0,0,0.1); }
+    .header { text-align: center; color: #388e3c; }
+    .content { margin: 20px 0; }
+    .footer { margin-top: 30px; font-size: 0.9em; color: #666; text-align: center; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="header">
+      <h2>✅ Account Reactivated</h2>
+    </div>
+    <div class="content">
+      <p>Hello ${role.charAt(0).toUpperCase() + role.slice(1)},</p>
+      <p>Good news! Your SmartAgri account has been reactivated. You can now log in and continue using the platform.</p>
+      <p><a href="${process.env.BASE_URL}/login" style="color:#388e3c;">Login Now</a></p>
+      <p>We’re happy to have you back!</p>
+    </div>
+    <div class="footer">
+      &copy; ${new Date().getFullYear()} SmartAgri. All rights reserved.
+    </div>
+  </div>
+</body>
+</html>`;
+}
+
+/**
+ * Sends email notification when user is blocked or unblocked
+ * @param {string} to - Recipient email
+ * @param {string} status - 'blocked' or 'unblocked'
+ * @param {string} role - User role (farmer, buyer, driver, agriOfficer)
+ */
+export async function sendAccountStatusEmail(to, status, role) {
+  let subject, html;
+
+  if (status === 'blocked') {
+    subject = "Your SmartAgri Account Has Been Deactivated";
+    html = getBlockEmailHtml(role);
+  } else if (status === 'unblocked') {
+    subject = "Your SmartAgri Account Has Been Reactivated";
+    html = getUnblockEmailHtml(role);
+  } else {
+    console.warn("Invalid status type:", status);
+    return false;
+  }
+
+  const mailOptions = {
+    from: `"SmartAgri Support" <${process.env.EMAIL_USER}>`,
+    to,
+    subject,
+    html
+  };
+
+  try {
+    await transporter.sendMail(mailOptions);
+    console.log(`✅ ${status === 'blocked' ? 'Blocked' : 'Unblocked'} email sent to ${to}`);
+    return true;
+  } catch (error) {
+    console.error(`❌ Failed to send ${status} email to ${to}:`, error);
     return false;
   }
 }
