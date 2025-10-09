@@ -114,7 +114,7 @@ export async function CreateUser(req, res) {
       vehiclePicturesUrls = uploadResults.map(r => r.url);
     }
 
-    // === Validation Section ===
+    // Validation Section 
 
     // Common field validation
     if (!email || !name || !nic || !phone || !address || !district || !password || !role) {
@@ -263,7 +263,7 @@ export async function CreateUser(req, res) {
     // Hash password
     const hashedPassword = await bcrypt.hash(password, 10);
 
-    // ✅ Generate verification token BEFORE saving
+    // Generate verification token BEFORE saving
     const verificationToken = crypto.randomBytes(32).toString('hex');
     const verificationTokenExpiry = Date.now() + 86400000; // 24 hours
 
@@ -316,7 +316,7 @@ export async function CreateUser(req, res) {
     // Save user to DB
     await newUser.save();
 
-    // ✅ Send verification email
+    // Send verification email
     try {
       await sendVerificationEmail(newUser.email, verificationToken, 'user'); // userType = 'user'
     } catch (emailError) {
@@ -621,7 +621,7 @@ export async function LoginUser(req, res) {
       });
     }
 
-    // ✅ Update last login timestamp
+    //  Update last login timestamp
     loginUser.lastLogin = new Date();
     await loginUser.save(); // Save updated login time
 
@@ -633,7 +633,7 @@ export async function LoginUser(req, res) {
         role
       },
       process.env.SECRET,
-      { expiresIn: '1d' } // Optional: set expiration
+      { expiresIn: '1d' }
     );
 
     // Send success response
