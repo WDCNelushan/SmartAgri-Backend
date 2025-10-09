@@ -39,36 +39,20 @@ export async function CreateUser(req, res) {
       profilePicUrl = result.url;
     }
 
-    try{
-        const {
-            email,
-            name,
-            nic,
-            phone,
-            address,
-            district,
-            password,
-            role,
-            shopName,
-            shopPictures,
-            farmPictures,
-            licenseNumber,
-            vehicleType,
-            numberPlate,
-            vehiclePictures
-        } = req.body;
+    // Additional file uploads for role-specific requirements
 
-        // Handle image uploads if files are provided
-        let profilePicUrl = req.body.profilePic;
-        let farmPicturesUrls = farmPictures || [];
-        let shopPicturesUrls = shopPictures || [];
-        let vehiclePicturesUrls = vehiclePictures || [];
+    // Handle image uploads if files are provided
+    // Use req.body values as fallback if available
+    if (req.body.profilePic) profilePicUrl = req.body.profilePic;
+    farmPicturesUrls = req.body.farmPictures || [];
+    shopPicturesUrls = req.body.shopPictures || [];
+    vehiclePicturesUrls = req.body.vehiclePictures || [];
 
-        // Upload profile picture if file is provided
-        if (req.files && req.files.profilePicture && req.files.profilePicture[0]) {
-            const uploadResult = await azureUserBlobService.uploadProfilePicture(req.files.profilePicture[0], 'temp-user');
-            profilePicUrl = uploadResult.url;
-        }
+    // Upload profile picture if file is provided
+    if (req.files && req.files.profilePicture && req.files.profilePicture[0]) {
+        const uploadResult = await azureUserBlobService.uploadProfilePicture(req.files.profilePicture[0], 'temp-user');
+        profilePicUrl = uploadResult.url;
+    }
 
         // Upload role-specific images if files are provided
         if (role === 'farmer' && req.files && req.files.farmPictures) {
@@ -291,11 +275,6 @@ export async function CreateUser(req, res) {
       };
     }
 
-            roleDetails.buyerDetails = {
-                shopName,
-                shopPictures: shopPicturesUrls
-            };
-        }
     if (role === 'buyer') {
       newUser.buyerDetails = {
         shopName,
@@ -340,16 +319,6 @@ export async function CreateUser(req, res) {
           updates['farmerDetails.farmPictures'] = results.map(r => r.url);
         }
 
-            // Assign driver details 
-            roleDetails.driverDetails = {
-                licenseNumber: licenseNumber.toUpperCase(), 
-                isAvailable: true,
-                vehicles: [{
-                vehicleType,
-                numberPlate: numberPlate.toUpperCase(),
-                vehiclePictures: vehiclePicturesUrls
-                }]
-            };
         if (role === 'buyer' && req.files.shopPictures) {
           const results = await azureUserBlobService.uploadShopPictures(req.files.shopPictures, newUser._id);
           updates['buyerDetails.shopPictures'] = results.map(r => r.url);
@@ -359,19 +328,6 @@ export async function CreateUser(req, res) {
           const results = await azureUserBlobService.uploadVehiclePictures(req.files.vehiclePictures, newUser._id);
           updates['driverDetails.vehiclePictures'] = results.map(r => r.url);
         }
-
-        const newUser = new User ({
-            email,
-            name,
-            nic,
-            phone,
-            address,
-            district,
-            password: hashedPassword,
-            profilePic: profilePicUrl,
-            role,
-            ...roleDetails
-        });
         if (Object.keys(updates).length > 0) {
           await User.findByIdAndUpdate(newUser._id, updates);
         }
@@ -384,8 +340,12 @@ export async function CreateUser(req, res) {
           vehiclePicturesUrls,
           updates
         );
+      } catch (fileUploadError) {
+        console.warn("Error during file re-upload:", fileUploadError.message);
+      }
+    }
 
-        // After successful user creation, re-upload images with actual user ID for better organization
+    // After successful user creation, re-upload images with actual user ID for better organization
         if (req.files) {
             try {
                 let updatedProfilePic = newUser.profilePic;
@@ -467,22 +427,6 @@ export async function CreateUser(req, res) {
                 console.warn("Failed to re-upload images with user ID:", reuploadError.message);
             }
         }
-
-        res.status(201).json({
-            success: true,
-            message: "User created successfully",
-            user: {
-                id: newUser._id,
-                email: newUser.email,
-                name: newUser.name,
-                role: newUser.role,
-                district: newUser.district
-            }
-        });
-      } catch (err) {
-        console.warn("Error during re-upload:", err.message);
-      }
-    }
 
     // Final response
     res.status(201).json({
