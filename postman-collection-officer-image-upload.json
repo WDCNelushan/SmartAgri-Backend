@@ -1,0 +1,809 @@
+{
+	"info": {
+		"_postman_id": "azure-officer-image-upload-collection",
+		"name": "SmartAgri - Officer Image Upload (Azure)",
+		"description": "Collection for testing Azure blob storage integration with officer image uploads",
+		"schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+	},
+	"item": [
+		{
+			"name": "Authentication",
+			"item": [
+				{
+					"name": "Login Admin (for Officer Creation)",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"exec": [
+									"// Store the JWT token for other requests",
+									"if (pm.response.code === 200) {",
+									"    const responseJson = pm.response.json();",
+									"    if (responseJson.token) {",
+									"        pm.environment.set('admin_jwt_token', responseJson.token);",
+									"        pm.environment.set('admin_user_id', responseJson.user.id);",
+									"        console.log('Admin JWT token stored successfully');",
+									"    }",
+									"}",
+									"",
+									"pm.test('Admin login successful', function () {",
+									"    pm.response.to.have.status(200);",
+									"});",
+									"",
+									"pm.test('Response contains token', function () {",
+									"    const responseJson = pm.response.json();",
+									"    pm.expect(responseJson).to.have.property('token');",
+									"});"
+								],
+								"type": "text/javascript"
+							}
+						}
+					],
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"email\": \"admin@smartagri.com\",\n  \"password\": \"admin123\"\n}"
+						},
+						"url": {
+							"raw": "{{base_url}}/api/users/login",
+							"host": [
+								"{{base_url}}"
+							],
+							"path": [
+								"api",
+								"users",
+								"login"
+							]
+						},
+						"description": "Login as admin to create officers and get JWT token"
+					},
+					"response": []
+				},
+				{
+					"name": "Login Officer",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"exec": [
+									"// Store the JWT token for other requests",
+									"if (pm.response.code === 200) {",
+									"    const responseJson = pm.response.json();",
+									"    if (responseJson.token) {",
+									"        pm.environment.set('officer_jwt_token', responseJson.token);",
+									"        pm.environment.set('officer_user_id', responseJson.user.id);",
+									"        console.log('Officer JWT token stored successfully');",
+									"    }",
+									"}",
+									"",
+									"pm.test('Officer login successful', function () {",
+									"    pm.response.to.have.status(200);",
+									"});",
+									"",
+									"pm.test('Response contains token', function () {",
+									"    const responseJson = pm.response.json();",
+									"    pm.expect(responseJson).to.have.property('token');",
+									"});"
+								],
+								"type": "text/javascript"
+							}
+						}
+					],
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"email\": \"officer@smartagri.com\",\n  \"password\": \"officer123\"\n}"
+						},
+						"url": {
+							"raw": "{{base_url}}/api/users/login",
+							"host": [
+								"{{base_url}}"
+							],
+							"path": [
+								"api",
+								"users",
+								"login"
+							]
+						},
+						"description": "Login as officer to test profile updates"
+					},
+					"response": []
+				}
+			],
+			"description": "Authentication endpoints for officers"
+		},
+		{
+			"name": "Officer Creation with Images",
+			"item": [
+				{
+					"name": "Create Agri Officer with Profile Picture",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"exec": [
+									"pm.test('Officer creation successful', function () {",
+									"    pm.response.to.have.status(201);",
+									"});",
+									"",
+									"pm.test('Response contains officer data', function () {",
+									"    const responseJson = pm.response.json();",
+									"    pm.expect(responseJson).to.have.property('success', true);",
+									"    pm.expect(responseJson).to.have.property('officer');",
+									"    pm.expect(responseJson.officer).to.have.property('role', 'agriOfficer');",
+									"});",
+									"",
+									"pm.test('Officer has profile picture URL', function () {",
+									"    const responseJson = pm.response.json();",
+									"    if (responseJson.officer.profilePic) {",
+									"        pm.expect(responseJson.officer.profilePic).to.be.a('string');",
+									"        pm.expect(responseJson.officer.profilePic).to.include('blob.core.windows.net');",
+									"    }",
+									"});",
+									"",
+									"// Store officer ID for later tests",
+									"if (pm.response.code === 201) {",
+									"    const responseJson = pm.response.json();",
+									"    pm.environment.set('test_officer_id', responseJson.officer.id);",
+									"}"
+								],
+								"type": "text/javascript"
+							}
+						}
+					],
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Authorization",
+								"value": "Bearer {{admin_jwt_token}}"
+							}
+						],
+						"body": {
+							"mode": "formdata",
+							"formdata": [
+								{
+									"key": "email",
+									"value": "agri.officer.test@smartagri.com",
+									"type": "text"
+								},
+								{
+									"key": "name",
+									"value": "Test Agri Officer",
+									"type": "text"
+								},
+								{
+									"key": "nic",
+									"value": "123456789V",
+									"type": "text"
+								},
+								{
+									"key": "phone",
+									"value": "0771234567",
+									"type": "text"
+								},
+								{
+									"key": "district",
+									"value": "Colombo",
+									"type": "text"
+								},
+								{
+									"key": "password",
+									"value": "officer123",
+									"type": "text"
+								},
+								{
+									"key": "role",
+									"value": "agriOfficer",
+									"type": "text"
+								},
+								{
+									"key": "profilePicture",
+									"type": "file",
+									"src": "",
+									"description": "Upload a profile picture (JPEG/PNG, max 5MB)"
+								}
+							]
+						},
+						"url": {
+							"raw": "{{base_url}}/api/officers",
+							"host": [
+								"{{base_url}}"
+							],
+							"path": [
+								"api",
+								"officers"
+							]
+						},
+						"description": "Create a new agricultural officer with profile picture upload"
+					},
+					"response": []
+				},
+				{
+					"name": "Create Admin Officer with Profile Picture",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"exec": [
+									"pm.test('Admin officer creation successful', function () {",
+									"    pm.response.to.have.status(201);",
+									"});",
+									"",
+									"pm.test('Response contains officer data', function () {",
+									"    const responseJson = pm.response.json();",
+									"    pm.expect(responseJson).to.have.property('success', true);",
+									"    pm.expect(responseJson).to.have.property('officer');",
+									"    pm.expect(responseJson.officer).to.have.property('role', 'admin');",
+									"});",
+									"",
+									"pm.test('Admin officer has no district', function () {",
+									"    const responseJson = pm.response.json();",
+									"    pm.expect(responseJson.officer.district).to.be.undefined;",
+									"});",
+									"",
+									"pm.test('Officer has profile picture URL', function () {",
+									"    const responseJson = pm.response.json();",
+									"    if (responseJson.officer.profilePic) {",
+									"        pm.expect(responseJson.officer.profilePic).to.be.a('string');",
+									"        pm.expect(responseJson.officer.profilePic).to.include('blob.core.windows.net');",
+									"    }",
+									"});"
+								],
+								"type": "text/javascript"
+							}
+						}
+					],
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Authorization",
+								"value": "Bearer {{admin_jwt_token}}"
+							}
+						],
+						"body": {
+							"mode": "formdata",
+							"formdata": [
+								{
+									"key": "email",
+									"value": "admin.test@smartagri.com",
+									"type": "text"
+								},
+								{
+									"key": "name",
+									"value": "Test Admin Officer",
+									"type": "text"
+								},
+								{
+									"key": "nic",
+									"value": "987654321V",
+									"type": "text"
+								},
+								{
+									"key": "phone",
+									"value": "0779876543",
+									"type": "text"
+								},
+								{
+									"key": "password",
+									"value": "admin123",
+									"type": "text"
+								},
+								{
+									"key": "role",
+									"value": "admin",
+									"type": "text"
+								},
+								{
+									"key": "profilePicture",
+									"type": "file",
+									"src": "",
+									"description": "Upload a profile picture (JPEG/PNG, max 5MB)"
+								}
+							]
+						},
+						"url": {
+							"raw": "{{base_url}}/api/officers",
+							"host": [
+								"{{base_url}}"
+							],
+							"path": [
+								"api",
+								"officers"
+							]
+						},
+						"description": "Create a new admin officer with profile picture upload"
+					},
+					"response": []
+				},
+				{
+					"name": "Create Officer without Image (URL fallback)",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"exec": [
+									"pm.test('Officer creation successful', function () {",
+									"    pm.response.to.have.status(201);",
+									"});",
+									"",
+									"pm.test('Officer has default profile picture', function () {",
+									"    const responseJson = pm.response.json();",
+									"    pm.expect(responseJson.officer.profilePic).to.include('user-profile-icon.png');",
+									"});"
+								],
+								"type": "text/javascript"
+							}
+						}
+					],
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Authorization",
+								"value": "Bearer {{admin_jwt_token}}"
+							}
+						],
+						"body": {
+							"mode": "formdata",
+							"formdata": [
+								{
+									"key": "email",
+									"value": "officer.noimage@smartagri.com",
+									"type": "text"
+								},
+								{
+									"key": "name",
+									"value": "Officer No Image",
+									"type": "text"
+								},
+								{
+									"key": "nic",
+									"value": "111222333V",
+									"type": "text"
+								},
+								{
+									"key": "phone",
+									"value": "0771112223",
+									"type": "text"
+								},
+								{
+									"key": "district",
+									"value": "Gampaha",
+									"type": "text"
+								},
+								{
+									"key": "password",
+									"value": "officer123",
+									"type": "text"
+								},
+								{
+									"key": "role",
+									"value": "agriOfficer",
+									"type": "text"
+								}
+							]
+						},
+						"url": {
+							"raw": "{{base_url}}/api/officers",
+							"host": [
+								"{{base_url}}"
+							],
+							"path": [
+								"api",
+								"officers"
+							]
+						},
+						"description": "Create officer without uploading image (should use default profile picture)"
+					},
+					"response": []
+				}
+			],
+			"description": "Officer creation endpoints with image upload testing"
+		},
+		{
+			"name": "Officer Profile Updates",
+			"item": [
+				{
+					"name": "Update Officer Profile with New Image",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"exec": [
+									"pm.test('Profile update successful', function () {",
+									"    pm.response.to.have.status(200);",
+									"});",
+									"",
+									"pm.test('Response contains updated officer data', function () {",
+									"    const responseJson = pm.response.json();",
+									"    pm.expect(responseJson).to.have.property('success', true);",
+									"    pm.expect(responseJson).to.have.property('officer');",
+									"});",
+									"",
+									"pm.test('Profile picture URL updated', function () {",
+									"    const responseJson = pm.response.json();",
+									"    if (responseJson.officer.profilePic) {",
+									"        pm.expect(responseJson.officer.profilePic).to.be.a('string');",
+									"        pm.expect(responseJson.officer.profilePic).to.include('blob.core.windows.net');",
+									"    }",
+									"});"
+								],
+								"type": "text/javascript"
+							}
+						}
+					],
+					"request": {
+						"method": "PUT",
+						"header": [
+							{
+								"key": "Authorization",
+								"value": "Bearer {{officer_jwt_token}}"
+							}
+						],
+						"body": {
+							"mode": "formdata",
+							"formdata": [
+								{
+									"key": "name",
+									"value": "Updated Officer Name",
+									"type": "text"
+								},
+								{
+									"key": "phone",
+									"value": "0771234999",
+									"type": "text"
+								},
+								{
+									"key": "profilePicture",
+									"type": "file",
+									"src": "",
+									"description": "Upload a new profile picture (JPEG/PNG, max 5MB)"
+								}
+							]
+						},
+						"url": {
+							"raw": "{{base_url}}/api/officers/profile",
+							"host": [
+								"{{base_url}}"
+							],
+							"path": [
+								"api",
+								"officers",
+								"profile"
+							]
+						},
+						"description": "Update officer profile including profile picture"
+					},
+					"response": []
+				},
+				{
+					"name": "Update Officer Profile (Text Only)",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"exec": [
+									"pm.test('Profile update successful', function () {",
+									"    pm.response.to.have.status(200);",
+									"});",
+									"",
+									"pm.test('Name updated correctly', function () {",
+									"    const responseJson = pm.response.json();",
+									"    pm.expect(responseJson.officer.name).to.equal('Text Only Update');",
+									"});"
+								],
+								"type": "text/javascript"
+							}
+						}
+					],
+					"request": {
+						"method": "PUT",
+						"header": [
+							{
+								"key": "Authorization",
+								"value": "Bearer {{officer_jwt_token}}"
+							},
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"name\": \"Text Only Update\",\n  \"phone\": \"0771234888\"\n}"
+						},
+						"url": {
+							"raw": "{{base_url}}/api/officers/profile",
+							"host": [
+								"{{base_url}}"
+							],
+							"path": [
+								"api",
+								"officers",
+								"profile"
+							]
+						},
+						"description": "Update officer profile with text data only (no image)"
+					},
+					"response": []
+				}
+			],
+			"description": "Officer profile update endpoints"
+		},
+		{
+			"name": "Dedicated Profile Picture Upload",
+			"item": [
+				{
+					"name": "Upload Profile Picture Only",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"exec": [
+									"pm.test('Profile picture upload successful', function () {",
+									"    pm.response.to.have.status(200);",
+									"});",
+									"",
+									"pm.test('Response contains profile picture URL', function () {",
+									"    const responseJson = pm.response.json();",
+									"    pm.expect(responseJson).to.have.property('profilePicUrl');",
+									"    pm.expect(responseJson.profilePicUrl).to.include('blob.core.windows.net');",
+									"});",
+									"",
+									"pm.test('Officer data included in response', function () {",
+									"    const responseJson = pm.response.json();",
+									"    pm.expect(responseJson).to.have.property('officer');",
+									"    pm.expect(responseJson.officer).to.have.property('profilePic');",
+									"});"
+								],
+								"type": "text/javascript"
+							}
+						}
+					],
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Authorization",
+								"value": "Bearer {{officer_jwt_token}}"
+							}
+						],
+						"body": {
+							"mode": "formdata",
+							"formdata": [
+								{
+									"key": "profilePicture",
+									"type": "file",
+									"src": "",
+									"description": "Upload a profile picture (JPEG/PNG, max 5MB)"
+								}
+							]
+						},
+						"url": {
+							"raw": "{{base_url}}/api/officers/profile-picture",
+							"host": [
+								"{{base_url}}"
+							],
+							"path": [
+								"api",
+								"officers",
+								"profile-picture"
+							]
+						},
+						"description": "Upload or update profile picture only (dedicated endpoint)"
+					},
+					"response": []
+				},
+				{
+					"name": "Upload Profile Picture - No File (Error Test)",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"exec": [
+									"pm.test('Request should fail without file', function () {",
+									"    pm.response.to.have.status(400);",
+									"});",
+									"",
+									"pm.test('Error message should indicate missing file', function () {",
+									"    const responseJson = pm.response.json();",
+									"    pm.expect(responseJson.message).to.include('Profile picture file is required');",
+									"});"
+								],
+								"type": "text/javascript"
+							}
+						}
+					],
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Authorization",
+								"value": "Bearer {{officer_jwt_token}}"
+							}
+						],
+						"body": {
+							"mode": "formdata",
+							"formdata": []
+						},
+						"url": {
+							"raw": "{{base_url}}/api/officers/profile-picture",
+							"host": [
+								"{{base_url}}"
+							],
+							"path": [
+								"api",
+								"officers",
+								"profile-picture"
+							]
+						},
+						"description": "Test error handling when no file is provided"
+					},
+					"response": []
+				}
+			],
+			"description": "Dedicated profile picture upload endpoint testing"
+		},
+		{
+			"name": "Error Testing",
+			"item": [
+				{
+					"name": "Upload Invalid File Type",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"exec": [
+									"pm.test('Request should fail with invalid file type', function () {",
+									"    pm.response.to.have.status(500);",
+									"});",
+									"",
+									"pm.test('Error message should indicate invalid file type', function () {",
+									"    const responseJson = pm.response.json();",
+									"    pm.expect(responseJson.message).to.include('Invalid profile picture file type');",
+									"});"
+								],
+								"type": "text/javascript"
+							}
+						}
+					],
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Authorization",
+								"value": "Bearer {{officer_jwt_token}}"
+							}
+						],
+						"body": {
+							"mode": "formdata",
+							"formdata": [
+								{
+									"key": "profilePicture",
+									"type": "file",
+									"src": "",
+									"description": "Upload a non-image file (e.g., .txt, .pdf) to test validation"
+								}
+							]
+						},
+						"url": {
+							"raw": "{{base_url}}/api/officers/profile-picture",
+							"host": [
+								"{{base_url}}"
+							],
+							"path": [
+								"api",
+								"officers",
+								"profile-picture"
+							]
+						},
+						"description": "Test file type validation by uploading non-image file"
+					},
+					"response": []
+				},
+				{
+					"name": "Unauthorized Profile Update",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"exec": [
+									"pm.test('Request should fail without authentication', function () {",
+									"    pm.response.to.have.status(401);",
+									"});",
+									"",
+									"pm.test('Error message should indicate unauthorized', function () {",
+									"    const responseJson = pm.response.json();",
+									"    pm.expect(responseJson.message).to.include('unauthorized');",
+									"});"
+								],
+								"type": "text/javascript"
+							}
+						}
+					],
+					"request": {
+						"method": "POST",
+						"header": [],
+						"body": {
+							"mode": "formdata",
+							"formdata": [
+								{
+									"key": "profilePicture",
+									"type": "file",
+									"src": ""
+								}
+							]
+						},
+						"url": {
+							"raw": "{{base_url}}/api/officers/profile-picture",
+							"host": [
+								"{{base_url}}"
+							],
+							"path": [
+								"api",
+								"officers",
+								"profile-picture"
+							]
+						},
+						"description": "Test authentication requirement"
+					},
+					"response": []
+				}
+			],
+			"description": "Error handling and validation testing"
+		}
+	],
+	"event": [
+		{
+			"listen": "prerequest",
+			"script": {
+				"exec": [
+					"// Set base URL if not already set",
+					"if (!pm.environment.get('base_url')) {",
+					"    pm.environment.set('base_url', 'http://localhost:5000');",
+					"}"
+				],
+				"type": "text/javascript"
+			}
+		},
+		{
+			"listen": "test",
+			"script": {
+				"exec": [
+					"// Global error handling",
+					"pm.test('Response time is acceptable', function () {",
+					"    pm.expect(pm.response.responseTime).to.be.below(10000);",
+					"});",
+					"",
+					"// Log response for debugging",
+					"console.log('Response Status:', pm.response.status);",
+					"console.log('Response Body:', pm.response.text());"
+				],
+				"type": "text/javascript"
+			}
+		}
+	],
+	"variable": [
+		{
+			"key": "base_url",
+			"value": "http://localhost:5000",
+			"type": "string"
+		}
+	]
+}

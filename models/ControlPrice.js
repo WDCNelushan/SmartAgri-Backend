@@ -24,9 +24,38 @@ const controlPriceSchema = new mongoose.Schema({
 controlPriceSchema.pre('save', async function(next) {
     if (!this.ControlPriceID) {
         try {
-            // Get the current count of control prices to generate unique ID
-            const count = await mongoose.model('ControlPrice').countDocuments();
-            this.ControlPriceID = `CP${String(count + 1).padStart(3, '0')}`;
+            // Find the highest existing ControlPriceID to generate unique ID
+            const lastControlPrice = await mongoose.model('ControlPrice')
+                .findOne({}, { ControlPriceID: 1 })
+                .sort({ ControlPriceID: -1 })
+                .exec();
+            
+            let nextIdNumber = 1;
+            if (lastControlPrice && lastControlPrice.ControlPriceID) {
+                // Extract the number from the last ID (e.g., "CP008" -> 8)
+                const lastIdNumber = parseInt(lastControlPrice.ControlPriceID.replace('CP', ''));
+                if (!isNaN(lastIdNumber)) {
+                    nextIdNumber = lastIdNumber + 1;
+                }
+            }
+            
+            // Ensure we don't create duplicates by checking if the generated ID exists
+            let attempts = 0;
+            let candidateId;
+            do {
+                candidateId = `CP${String(nextIdNumber + attempts).padStart(3, '0')}`;
+                const existingDoc = await mongoose.model('ControlPrice').findOne({ ControlPriceID: candidateId });
+                if (!existingDoc) {
+                    break;
+                }
+                attempts++;
+            } while (attempts < 100); // Prevent infinite loop
+            
+            if (attempts >= 100) {
+                throw new Error('Unable to generate unique ControlPriceID after 100 attempts');
+            }
+            
+            this.ControlPriceID = candidateId;
         } catch (error) {
             return next(error);
         }

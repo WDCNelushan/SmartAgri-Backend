@@ -1,6 +1,55 @@
 import VideoContent from '../models/videoContent.js';
 import azureContentBlobService from '../services/azureContentBlobService.js';
 
+// Validation function to check for length and special characters
+function validateTextFields(title, description, tags) {
+  const errors = [];
+  
+  // Define forbidden special characters (blocking harmful ones)
+  const forbiddenSpecialChars = /[!@#$%^&*+=<>{}[\]\\|`~]/;
+  
+
+
+  // Validate title
+  if (title) {
+    if (title.length > 5000) {
+      errors.push('Title is too long. Maximum 5000 characters allowed.');
+    }
+    if (forbiddenSpecialChars.test(title)) {
+      errors.push('Title contains forbidden special characters (!@#$%^&*+=<>{}[\\]|`~). Only letters, numbers, spaces, and basic punctuation (.,?()-:;\'"/) are allowed.');
+    }
+
+  }
+  
+  // Validate description
+  if (description) {
+    if (description.length > 5000) {
+      errors.push('Description is too long. Maximum 5000 characters allowed.');
+    }
+    if (forbiddenSpecialChars.test(description)) {
+      errors.push('Description contains forbidden special characters (!@#$%^&*+=<>{}[\\]|`~). Only letters, numbers, spaces, and basic punctuation (.,?()-:;\'"/) are allowed.');
+    }
+  }
+  
+  // Validate tags
+  if (tags && Array.isArray(tags)) {
+    for (let i = 0; i < tags.length; i++) {
+      const tag = tags[i];
+      if (typeof tag === 'string') {
+        if (tag.length > 100) {
+          errors.push('Tag "' + tag + '" is too long. Maximum 100 characters allowed per tag.');
+        }
+        if (forbiddenSpecialChars.test(tag)) {
+          errors.push('Tag "' + tag + '" contains forbidden special characters (!@#$%^&*+=<>{}[]\\|`~). Only letters, numbers, spaces, and basic punctuation (.,?()-:;\'"/) are allowed.');
+        }
+      
+      }
+    }
+  }
+  
+  return errors;
+}
+
 export async function createVideo(req, res){
   try {
     // Only agriofficer can create
@@ -9,6 +58,17 @@ export async function createVideo(req, res){
         message: 'Only Agri Officer can upload tutorial videos'
       })
       return
+    }
+
+    // Validate title, description, and tags for special characters
+    const { title, description, tags } = req.body;
+    const validationErrors = validateTextFields(title, description, tags);
+    
+    if (validationErrors.length > 0) {
+      return res.status(400).json({
+        message: 'Content validation failed',
+        errors: validationErrors
+      });
     }
 
     // Check if both video and thumbnail files are provided
@@ -124,6 +184,17 @@ export async function updateVideo(req, res){
         message: 'Only Agri Officer can update videos'
       })
       return
+    }
+
+    // Validate title, description, and tags for special characters if they are being updated
+    const { title, description, tags } = req.body;
+    const validationErrors = validateTextFields(title, description, tags);
+    
+    if (validationErrors.length > 0) {
+      return res.status(400).json({
+        message: 'Content validation failed',
+        errors: validationErrors
+      });
     }
 
     const video = await VideoContent.findById(req.params.id);

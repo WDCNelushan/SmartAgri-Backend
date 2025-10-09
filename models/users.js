@@ -65,6 +65,21 @@ const userSchema = mongoose.Schema({
         type: Date
     },
 
+    emailVerified: {
+        type: Boolean,
+        default: false
+    },
+
+    verificationToken: {
+        type: String,
+        default: null
+    },
+
+    verificationTokenExpiry: {  
+        type: Date,
+        default: null
+    },
+
     lastLogin: {
         type: Date,
         default: Date.now // Will update on each login
@@ -107,25 +122,25 @@ const userSchema = mongoose.Schema({
             type: Boolean,
             default: true
         },
-        vehicles: [{
-            vehicleType: {
-                type: String,
-                required: function() { 
-                    return this.role === 'driver'; 
-                },
-                enum: ['Tuk-Tuk', 'Small Truck', 'Pickup Van', 'Lorry/Truck']
+
+        vehicleType: {
+            type: String,
+            required: function() { 
+                return this.role === 'driver'; 
             },
-            numberPlate: {
-                type: String,
-                required: function() { 
-                    return this.role === 'driver'; 
-                },
+            enum: ['Tuk-Tuk', 'Small Truck', 'Pickup Van', 'Lorry/Truck']
+        },
+        numberPlate: {
+            type: String,
+            required: function() { 
+                return this.role === 'driver'; 
             },
-            vehiclePictures: [{
-                type: String
-            }]
+        },
+        vehiclePictures: [{
+            type: String
         }]
     }
+    
 })
 
 //License number should be unique when it is not null

@@ -27,4 +27,3 @@ addControlPriceRouter.get("/:ControlPriceID", authenticateUser, getControlPrices
 addControlPriceRouter.delete("/:ControlPriceID", authenticateUser, agriOfficerOnly, deleteControlPriceCrops);
 
 export default addControlPriceRouter;
-
