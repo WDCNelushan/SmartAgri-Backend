@@ -1,4 +1,5 @@
 //Register a new agri officer or another admin (Admin only)
+import mongoose from 'mongoose';
 import Officer from "../models/officers.js";
 import User from "../models/users.js";
 import bcrypt from 'bcrypt';
@@ -567,73 +568,187 @@ export async function uploadOfficerProfilePicture(req, res) {
   }
 }
 
+const allDistricts = [
+  "Colombo", "Gampaha", "Kalutara", "Kandy", "Matale", "Nuwara Eliya", "Galle",
+  "Matara", "Hambantota", "Jaffna", "Kilinochchi", "Mannar", "Vavuniya", "Mullaitivu",
+  "Batticaloa", "Ampara", "Trincomalee", "Kurunegala", "Puttalam", "Anuradhapura",
+  "Polonnaruwa", "Badulla", "Monaragala", "Ratnapura", "Kegalle"
+];
 
+const pendingFarmersByDistrict = {};
+allDistricts.forEach(d => {
+  pendingFarmersByDistrict[d] = 0;
+});
 export async function getUserStats(req, res) {
   try {
-    // Count all users (non-pending, non-blocked, logged in recently)
-    
-    // Define cutoff: 2 hours ago
-    const twoHoursAgo = new Date();
-    twoHoursAgo.setHours(twoHoursAgo.getHours() - 2);
+    const users = await User.find({});
+    const officers = await Officer.find({});
 
-    // Active Users:
-    // - role is NOT 'farmer' OR if farmer, status must be 'approved'
-    // - not blocked
-    // - logged in within the last 2 hours
-    const activeUsers = await User.countDocuments({
-      isBlocked: false,
-      lastLogin: { $gte: twoHoursAgo },
-      $or: [
-        { role: { $ne: 'farmer' } }, // Non-farmers are fine
-        { 'farmerDetails.status': 'approved' } // Farmers must be approved
-      ]
+    const farmers = users.filter(u => u.role === 'farmer');
+    const buyers = users.filter(u => u.role === 'buyer');
+    const drivers = users.filter(u => u.role === 'driver');
+    const agriOfficers = officers.filter(o => o.role === 'agriOfficer');
+
+    const twoHoursAgo = new Date(Date.now() - 2 * 60 * 60 * 1000);
+
+    // Helper to count by role with conditions
+    const countActive = (list, isFarmer = false) =>
+      list.filter(u =>
+        !u.isBlocked &&
+        u.lastLogin &&
+        new Date(u.lastLogin) >= twoHoursAgo &&
+        (!isFarmer || u.farmerDetails?.status === 'approved')
+      ).length;
+
+    const countInactive = (list, isFarmer = false) =>
+      list.filter(u =>
+        !u.isBlocked &&
+        u.lastLogin &&
+        new Date(u.lastLogin) < twoHoursAgo &&
+        (!isFarmer || u.farmerDetails?.status === 'approved')
+      ).length;
+
+    const countBlocked = (list) => list.filter(u => u.isBlocked).length;
+
+    const activeUsersByRole = {
+      farmer: countActive(farmers, true),
+      buyer: countActive(buyers),
+      driver: countActive(drivers),
+      officer: countActive(agriOfficers)
+    };
+
+    const inactiveUsersByRole = {
+      farmer: countInactive(farmers, true),
+      buyer: countInactive(buyers),
+      driver: countInactive(drivers),
+      officer: countInactive(agriOfficers)
+    };
+
+    const blockedUsersByRole = {
+      farmer: countBlocked(farmers),
+      buyer: countBlocked(buyers),
+      driver: countBlocked(drivers),
+      officer: countBlocked(agriOfficers)
+    };
+
+    // Pending farmers by district
+    const pendingFarmersByDistrict = {};
+    allDistricts.forEach(d => {
+      pendingFarmersByDistrict[d] = 0;
     });
 
-    // Active Officers: not blocked + logged in within 2 hours
-    const activeOfficers = await Officer.countDocuments({
-      isBlocked: false,
-      lastLogin: { $gte: twoHoursAgo }
-    });
-
-    // All Users (for total count)
-    const allUsers = await User.countDocuments();
-    const allOfficers = await Officer.countDocuments();
-
-    // Pending Farmers (for summary)
-    const pendingFarmers = await User.countDocuments({ 
-      role: 'farmer', 
-      'farmerDetails.status': 'pending' 
-    });
-
-    // Inactive Users: not blocked but haven't logged in for >2 hours
-    const inactiveUsers = await User.countDocuments({
-      isBlocked: false,
-      lastLogin: { $lt: twoHoursAgo },
-      $or: [
-        { role: { $ne: 'farmer' } },
-        { 'farmerDetails.status': 'approved' }
-      ]
-    });
-
-    // Blocked Users
-    const blockedUsers = await User.countDocuments({ isBlocked: true });
-    const blockedOfficers = await Officer.countDocuments({ isBlocked: true });
+    farmers
+      .filter(f => f.farmerDetails?.status === 'pending')
+      .forEach(f => {
+        if (f.district && pendingFarmersByDistrict.hasOwnProperty(f.district)) {
+          pendingFarmersByDistrict[f.district]++;
+        }
+      });
 
     return res.status(200).json({
       success: true,
       stats: {
-        allUsers: allUsers + allOfficers,
-        pendingFarmers,
-        activeUsers: activeUsers + activeOfficers,
-        inactiveUsers,
-        blockedUsers: blockedUsers + blockedOfficers
+        allUsers: users.length + officers.length,
+        pendingFarmersByDistrict,
+        activeUsersByRole,
+        inactiveUsersByRole,
+        blockedUsersByRole
       }
     });
   } catch (error) {
     console.error("Error in getUserStats:", error);
     return res.status(500).json({
       success: false,
-      message: "Failed to fetch user stats"
+      message: "Server error"
+    });
+  }
+}
+
+export async function getFullUserReport(req, res) {
+  try {
+    const users = await User.find({});
+    const officers = await Officer.find({});
+
+    const farmers = users.filter(u => u.role === 'farmer');
+    const buyers = users.filter(u => u.role === 'buyer');
+    const drivers = users.filter(u => u.role === 'driver');
+
+    const admins = officers.filter(o => o.role === 'admin');
+    const agriOfficers = officers.filter(o => o.role === 'agriOfficer');
+
+    // Define cutoff times clearly
+    const twoHoursAgo = new Date(Date.now() - 2 * 60 * 60 * 1000); // 2 hours ago
+
+    // Active Users: logged in within last 2 hours + approved if farmer
+    const activeUsers = users.filter(u => 
+      !u.isBlocked && 
+      u.lastLogin && 
+      new Date(u.lastLogin) >= twoHoursAgo &&
+      (u.role !== 'farmer' || u.farmerDetails?.status === 'approved')
+    ).length;
+
+    // Inactive Users: not blocked + no login for >2 hours
+    const inactiveUsers = users.filter(u => 
+      !u.isBlocked && 
+      u.lastLogin && 
+      new Date(u.lastLogin) < twoHoursAgo &&
+      (u.role !== 'farmer' || u.farmerDetails?.status === 'approved')
+    ).length;
+
+    // Blocked Users
+    const blockedUsers = users.filter(u => u.isBlocked).length;
+
+    // Pending Farmers
+    const pendingFarmers = farmers.filter(f => f.farmerDetails?.status === 'pending').length;
+
+    // District summary
+    const allDistricts = [
+      "Colombo", "Gampaha", "Kalutara", "Kandy", "Matale", "Nuwara Eliya", "Galle",
+      "Matara", "Hambantota", "Jaffna", "Kilinochchi", "Mannar", "Vavuniya", "Mullaitivu",
+      "Batticaloa", "Ampara", "Trincomalee", "Kurunegala", "Puttalam", "Anuradhapura",
+      "Polonnaruwa", "Badulla", "Monaragala", "Ratnapura", "Kegalle"
+    ];
+
+    const districtSummary = {};
+    allDistricts.forEach(d => {
+      districtSummary[d] = { farmers: 0, officers: 0 };
+    });
+
+    farmers.forEach(f => {
+      if (f.district && districtSummary[f.district]) {
+        districtSummary[f.district].farmers++;
+      }
+    });
+
+    agriOfficers.forEach(o => {
+      if (o.district && districtSummary[o.district]) {
+        districtSummary[o.district].officers++;
+      }
+    });
+
+    return res.status(200).json({
+      success: true,
+       data:{
+        summary: {
+          totalUsers: users.length + officers.length,
+          activeUsers,
+          inactiveUsers,
+          blockedUsers,
+          pendingFarmers
+        },
+        farmers,
+        buyers,
+        drivers,
+        officers: agriOfficers, // ← Only Agri Officers here
+        admins,
+        districtSummary
+      }
+    });
+  } catch (error) {
+    console.error("Error in getFullUserReport:", error);
+    return res.status(500).json({
+      success: false,
+      message: "Server error"
     });
   }
 }
