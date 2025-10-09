@@ -6,7 +6,7 @@ import bcrypt from 'bcrypt';
 import jwt from 'jsonwebtoken';
 import dotenv from 'dotenv';
 import crypto from 'crypto';
-import { sendVerificationEmail } from '../services/emailServices.js';
+//import { sendVerificationEmail } from '../services/emailServices.js';
 import azureUserBlobService from "../services/azureUserBlobService.js";
 import azureOfficerBlobService from "../services/azureOfficerBlobService.js";
 
@@ -168,13 +168,13 @@ export async function CreateOfficer(req, res) {
     // Save officer to DB
     await newOfficer.save();
 
-    // Send verification email
-    try {
-      await sendVerificationEmail(newOfficer.email, verificationToken, 'officer');
-    } catch (emailError) {
-      console.error("Failed to send verification email:", emailError.message);
-      // Don't fail registration — user can resend later
-    }
+    // // Send verification email
+    // try {
+    //   await sendVerificationEmail(newOfficer.email, verificationToken, 'officer');
+    // } catch (emailError) {
+    //   console.error("Failed to send verification email:", emailError.message);
+    //   // Don't fail registration — user can resend later
+    // }
 
     // Re-upload profile picture with actual officer ID (organized storage)
     if (req.files && req.files.profilePicture && req.files.profilePicture[0]) {

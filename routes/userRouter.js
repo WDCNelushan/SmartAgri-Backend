@@ -1,5 +1,5 @@
 import express from 'express'
-import { CreateUser, LoginUser, blockUser, deleteUser, forgotPassword, getAvailableDrivers, getPendingFarmers, getUser, getFarmers,  getDrivers, resetPassword, unblockUser, updateFarmerStatus, updateUserProfile, getBlockedUsers, getApprovedFarmersForBuyers, getAvailableDriversForBuyers, changePassword, verifyEmail } from '../controllers/userController.js'
+import { CreateUser, LoginUser, blockUser, deleteUser, forgotPassword, getAvailableDrivers, getPendingFarmers, getUser, getFarmers,  getDrivers, resetPassword, unblockUser, updateFarmerStatus, updateUserProfile, getBlockedUsers, getApprovedFarmersForBuyers, getAvailableDriversForBuyers, changePassword, /*verifyEmail*/ } from '../controllers/userController.js'
 import { authenticateUser, adminOnly, agriOfficerOnly, buyerOnly } from '../middleware/auth.js';
 import upload from '../middleware/upload.js';
 
@@ -24,7 +24,7 @@ UserRouter.get("/pending-farmers", authenticateUser, agriOfficerOnly, getPending
 UserRouter.get('/blocked', authenticateUser, adminOnly, getBlockedUsers);
 UserRouter.get("/farmers-approved",authenticateUser,buyerOnly,getApprovedFarmersForBuyers);
 UserRouter.get("/drivers-available", authenticateUser, buyerOnly, getAvailableDriversForBuyers);
-UserRouter.get("/verify-email", verifyEmail);
+//UserRouter.get("/verify-email", verifyEmail);
 UserRouter.get("/:id", authenticateUser, getUser); //get user by id
 UserRouter.get("/", authenticateUser, adminOnly, getUser); //get all users (admin only)
 UserRouter.patch("/profile", authenticateUser, userImageUpload, updateUserProfile);
