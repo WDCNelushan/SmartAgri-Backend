@@ -1,24 +1,33 @@
 import VideoContent from '../models/videoContent.js';
 import azureContentBlobService from '../services/azureContentBlobService.js';
 
-// Validation function to check for special characters
+// Validation function to check for length and special characters
 function validateTextFields(title, description, tags) {
   const errors = [];
   
-  // Define allowed characters: letters, numbers, spaces, basic punctuation
-  const allowedCharPattern = /^[a-zA-Z0-9\s.,!?()-]+$/;
+  // Define forbidden special characters (blocking harmful ones)
+  const forbiddenSpecialChars = /[!@#$%^&*+=<>{}[\]\\|`~]/;
   
+
+
   // Validate title
   if (title) {
-    if (!allowedCharPattern.test(title)) {
-      errors.push('Title contains special characters. Only letters, numbers, spaces, and basic punctuation (.,!?()-) are allowed.');
+    if (title.length > 5000) {
+      errors.push('Title is too long. Maximum 5000 characters allowed.');
     }
+    if (forbiddenSpecialChars.test(title)) {
+      errors.push('Title contains forbidden special characters (!@#$%^&*+=<>{}[\\]|`~). Only letters, numbers, spaces, and basic punctuation (.,?()-:;\'"/) are allowed.');
+    }
+
   }
   
   // Validate description
   if (description) {
-    if (!allowedCharPattern.test(description)) {
-      errors.push('Description contains special characters. Only letters, numbers, spaces, and basic punctuation (.,!?()-) are allowed.');
+    if (description.length > 5000) {
+      errors.push('Description is too long. Maximum 5000 characters allowed.');
+    }
+    if (forbiddenSpecialChars.test(description)) {
+      errors.push('Description contains forbidden special characters (!@#$%^&*+=<>{}[\\]|`~). Only letters, numbers, spaces, and basic punctuation (.,?()-:;\'"/) are allowed.');
     }
   }
   
@@ -27,9 +36,13 @@ function validateTextFields(title, description, tags) {
     for (let i = 0; i < tags.length; i++) {
       const tag = tags[i];
       if (typeof tag === 'string') {
-        if (!allowedCharPattern.test(tag)) {
-          errors.push(`Tag "${tag}" contains special characters. Only letters, numbers, spaces, and basic punctuation (.,!?()-) are allowed.`);
+        if (tag.length > 100) {
+          errors.push('Tag "' + tag + '" is too long. Maximum 100 characters allowed per tag.');
         }
+        if (forbiddenSpecialChars.test(tag)) {
+          errors.push('Tag "' + tag + '" contains forbidden special characters (!@#$%^&*+=<>{}[]\\|`~). Only letters, numbers, spaces, and basic punctuation (.,?()-:;\'"/) are allowed.');
+        }
+      
       }
     }
   }

@@ -1,38 +1,39 @@
-// controllers/ticketController.js
 import Ticket from "../models/tickets.js";
 
-// controllers/ticketController.js
 export async function createTicket(req, res) {
   try {
-     console.log("REQ.USER OBJECT:", req.user);        // 👈 LOG FULL OBJECT
-    console.log("REQ.USER.ID:", req.user.id);        // 👈 LOG ID
-    console.log("REQ.USER.ROLE:", req.user.role); 
     if (!req.user || !req.user.id) {
-      return res.status(401).json({ message: "User ID is missing. Please log in again." });
+      return res
+        .status(401)
+        .json({ message: "User ID is missing. Please log in again." });
     }
 
     const { title, description, screenshots = [] } = req.body;
 
     if (!title || title.trim().length < 3) {
-      return res.status(400).json({ message: "Title must be at least 3 characters" });
+      return res
+        .status(400)
+        .json({ message: "Title must be at least 3 characters" });
     }
     if (!description || description.trim().length < 10) {
-      return res.status(400).json({ message: "Description must be at least 10 characters" });
+      return res
+        .status(400)
+        .json({ message: "Description must be at least 10 characters" });
     }
 
-    // ✅ Create first message in thread
+    // Create first message in thread
     const firstMessage = {
       sender: req.user.role,
       senderId: req.user.id,
-      senderName: req.user.name || req.user.email.split('@')[0],
+      senderName: req.user.name || req.user.email.split("@")[0],
       content: description.trim(),
-      attachments: screenshots
+      attachments: screenshots,
     };
 
     const ticket = new Ticket({
       title: title.trim(),
       userId: req.user.id,
-      messages: [firstMessage]
+      messages: [firstMessage],
     });
 
     await ticket.save();
@@ -50,7 +51,7 @@ export async function getUserTickets(req, res) {
     }
 
     const tickets = await Ticket.find({ userId: req.user.id })
-     .populate('userId', 'name email role')
+      .populate("userId", "name email role")
       .sort({ createdAt: -1 });
 
     res.json({ success: true, tickets });
@@ -62,13 +63,13 @@ export async function getUserTickets(req, res) {
 // Get all tickets — Admins only
 export async function getTickets(req, res) {
   try {
-    // ✅ Admin only
+    // Admin only
     if (req.user?.role !== "admin") {
       return res.status(403).json({ message: "Access denied: Admins only" });
     }
 
     const tickets = await Ticket.find()
-      .populate('userId', 'name email role')
+      .populate("userId", "name email role")
       .sort({ createdAt: -1 });
 
     res.json({ success: true, tickets });
@@ -80,11 +81,17 @@ export async function getTickets(req, res) {
 // Get ticket by ID — User can see their own, Admins can see all
 export async function getTicketById(req, res) {
   try {
-    const ticket = await Ticket.findById(req.params.ticketId).populate('userId', 'name email');
+    const ticket = await Ticket.findById(req.params.ticketId).populate(
+      "userId",
+      "name email"
+    );
     if (!ticket) return res.status(404).json({ message: "Ticket not found" });
 
-    // ✅ Check permissions
-    if (req.user?.role !== "admin" && ticket.userId.toString() !== req.user?._id.toString()) {
+    // Check permissions
+    if (
+      req.user?.role !== "admin" &&
+      ticket.userId.toString() !== req.user?._id.toString()
+    ) {
       return res.status(403).json({ message: "Access denied" });
     }
 
@@ -93,50 +100,6 @@ export async function getTicketById(req, res) {
     res.status(400).json({ message: error.message });
   }
 }
-
-// controllers/ticketController.js — UPDATE updateTicket
-
-// export async function updateTicket(req, res) {
-//   try {
-//     if (req.user?.role !== "admin") {
-//       return res.status(403).json({ message: "Access denied: Admins only" });
-//     }
-
-//     const { status, adminReply } = req.body;
-
-//     if (status && !['Open', 'In Progress', 'Closed'].includes(status)) {
-//       return res.status(400).json({ message: "Invalid status" });
-//     }
-
-//     const ticket = await Ticket.findById(req.params.ticketId);
-//     if (!ticket) return res.status(404).json({ message: "Ticket not found" });
-
-//     // ✅ If replying, add to message thread
-//     if (adminReply && adminReply.trim().length > 0) {
-//       const adminMessage = {
-//         sender: 'admin',
-//         senderId: req.user._id,
-//         senderName: req.user.name || 'Support Team',
-//         content: adminReply.trim(),
-//         timestamp: new Date()
-//       };
-//       ticket.messages.push(adminMessage);
-//     }
-
-//     // Update status if provided
-//     if (status) {
-//       ticket.status = status;
-//     }
-
-//     ticket.updatedAt = Date.now();
-//     await ticket.save();
-
-//     res.json({ message: "Ticket updated successfully", ticket });
-//   } catch (error) {
-//     res.status(400).json({ message: error.message });
-//   }
-// }
-
 
 export async function updateTicket(req, res) {
   try {
@@ -148,7 +111,7 @@ export async function updateTicket(req, res) {
     const update = {};
 
     if (status) {
-      if (!['Open', 'In Progress', 'Closed'].includes(status)) {
+      if (!["Open", "In Progress", "Closed"].includes(status)) {
         return res.status(400).json({ message: "Invalid status" });
       }
       update.status = status;
@@ -160,11 +123,9 @@ export async function updateTicket(req, res) {
 
     update.updatedAt = Date.now();
 
-    const ticket = await Ticket.findByIdAndUpdate(
-      req.params.ticketId,
-      update,
-      { new: true }
-    ).populate('userId', 'name email role');
+    const ticket = await Ticket.findByIdAndUpdate(req.params.ticketId, update, {
+      new: true,
+    }).populate("userId", "name email role");
 
     if (!ticket) {
       return res.status(404).json({ message: "Ticket not found" });
@@ -179,7 +140,7 @@ export async function updateTicket(req, res) {
 // Delete ticket — Admins only
 export async function deleteTicket(req, res) {
   try {
-    // ✅ Admin only
+    // Admin only
     if (req.user?.role !== "admin") {
       return res.status(403).json({ message: "Access denied: Admins only" });
     }
@@ -193,15 +154,11 @@ export async function deleteTicket(req, res) {
   }
 }
 
-// controllers/ticketController.js — ADD THIS
-
 export async function replyToTicket(req, res) {
   try {
     if (!req.user || !req.user.id) {
       return res.status(401).json({ message: "User not authenticated" });
     }
-
-    
 
     const { content, attachments = [] } = req.body;
 
@@ -217,21 +174,23 @@ export async function replyToTicket(req, res) {
 
     // Check if user owns this ticket
     if (ticket.userId.toString() !== req.user.id.toString()) {
-      return res.status(403).json({ message: "You can only reply to your own tickets" });
+      return res
+        .status(403)
+        .json({ message: "You can only reply to your own tickets" });
     }
 
     // Create reply message
     const replyMessage = {
-      sender: 'user',
+      sender: "user",
       senderId: req.user.id,
-      senderName: req.user.name || req.user.email.split('@')[0] || 'User',
+      senderName: req.user.name || req.user.email.split("@")[0] || "User",
       content: content.trim(),
       attachments,
-      timestamp: new Date()
+      timestamp: new Date(),
     };
 
-console.log("REQ.USER IN REPLY:", req.user);
-console.log("REQ.USER.ID:", req.user?.id);
+    console.log("REQ.USER IN REPLY:", req.user);
+    console.log("REQ.USER.ID:", req.user?.id);
     // Add to messages array
     ticket.messages.push(replyMessage);
     ticket.updatedAt = Date.now();
