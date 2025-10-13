@@ -6,6 +6,7 @@ import jwt from 'jsonwebtoken';
 import dotenv from 'dotenv';
 import mongoose from "mongoose";
 import azureUserBlobService from "../services/azureUserBlobService.js";
+import NotificationService from "../services/notificationService.js";
 //import { sendApprovalEmail,sendVerificationEmail, sendPasswordResetEmail, sendAccountStatusEmail } from "../services/emailServices.js";
 dotenv.config();
 
@@ -300,6 +301,25 @@ export async function CreateUser(req, res) {
 
       } catch (err) {
         console.warn("Error during re-upload:", err.message);
+      }
+    }
+
+    // Create notification for farmer registration
+    if (role === 'farmer') {
+      try {
+        // Find officers in the same district or all officers for notification
+        const officers = await Officer.find({ district: district }).select('_id');
+        if (officers.length > 0) {
+          for (const officer of officers) {
+            await NotificationService.notifyFarmerRegistration(officer._id, {
+              _id: newUser._id,
+              name: newUser.name,
+              district: newUser.district
+            });
+          }
+        }
+      } catch (notificationError) {
+        console.warn("Failed to create farmer registration notification:", notificationError.message);
       }
     }
 

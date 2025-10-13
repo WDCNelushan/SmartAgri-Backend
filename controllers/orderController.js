@@ -1,5 +1,7 @@
 import Order from "../models/order.js";
 import Crop from "../models/crops.js";
+import User from "../models/users.js";
+import NotificationService from "../services/notificationService.js";
 
 export async function createOrder(req, res) {
     try{
@@ -70,6 +72,39 @@ export async function createOrder(req, res) {
         const order = new Order(newOrderData)
 
         await order.save()
+
+        // Send notifications to farmers for new order
+        try {
+          const buyer = await User.findById(req.user._id).select('name');
+          const farmerNotifications = {};
+          
+          // Get farmer IDs from crops and calculate order values per farmer
+          for (const item of orderedItems) {
+            const crop = await Crop.findOne({ cropID: item.cropId }).select('farmerId');
+            if (crop && crop.farmerId) {
+              if (!farmerNotifications[crop.farmerId]) {
+                farmerNotifications[crop.farmerId] = {
+                  items: [],
+                  totalValue: 0
+                };
+              }
+              farmerNotifications[crop.farmerId].items.push(item);
+              farmerNotifications[crop.farmerId].totalValue += (item.quantity * item.pricePerKg);
+            }
+          }
+          
+          // Send notification to each farmer
+          for (const [farmerId, notificationData] of Object.entries(farmerNotifications)) {
+            await NotificationService.notifyOrderPlaced(
+              farmerId,
+              buyer.name,
+              orderId,
+              notificationData.totalValue.toFixed(2)
+            );
+          }
+        } catch (notificationError) {
+          console.warn("Failed to send order notification:", notificationError.message);
+        }
 
         res.json({
 
