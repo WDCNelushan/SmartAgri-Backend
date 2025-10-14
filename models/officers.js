@@ -57,21 +57,6 @@ const officerSchema = mongoose.Schema({
         enum: ['agriOfficer','admin']
     },
 
-   emailVerified: {
-        type: Boolean,
-        default: false
-    },
-
-    verificationToken: {
-        type: String,
-        default: null
-    },
-
-    verificationTokenExpiry: {  
-        type: Date,
-        default: null
-    },
-
     resetPasswordToken:{
         type: String
     },

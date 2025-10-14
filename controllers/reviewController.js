@@ -33,32 +33,39 @@ export async function createReview(req, res) {
         .json({ message: "Only buyers can review farmers or drivers" });
     }
 
-    // Check for duplicate reviews
-    const existingReview = await Review.findOne({
-      reviewer: reviewer,
-      targetType: targetType,
-      ...(targetType !== "system" && { targetId: req.body.targetId }),
-    });
+     // Check for duplicate reviews
+        const existingReview = await Review.findOne({
+            reviewer: reviewer,
+            targetType: targetType,
+           ...(targetType !== "system" && { targetId: req.body.targetId })
+        });
 
-    if (existingReview) {
-      return res.status(400).json({
-        success: false,
-        message: "You have already reviewed this target",
-      });
-    }
+        if (existingReview) {
+            return res.status(400).json({
+                success: false,
+                message: "You have already reviewed this target"
+            });
+        }
+
+
+        
 
     const review = new Review({
-      ...req.body,
-      reviewer: reviewer,
+      ...req.body, 
+      reviewer: reviewer
     });
+    // reviewer: reviewer
+    //await review.save();
 
-    // Save and populate in one step
+     // Save and populate in one step
     const savedReview = await review.save();
     await savedReview.populate("reviewer", "_id name email role profilePic");
 
+    // const populatedReview = await Review.findById(review._id).populate('reviewer', 'firstName lastName email role');
+
     res.json({
       message: "Review created successfully",
-      review: savedReview,
+      review: savedReview
     });
   } catch (error) {
     console.error("CREATE REVIEW ERROR:", error);
@@ -72,13 +79,13 @@ export async function createReview(req, res) {
 export async function getAllReviews(req, res) {
   try {
     const reviewList = await Review.find()
-      .populate("reviewer", "name email role profilePic")
-      .populate("targetId", "name email role");
+    .populate("reviewer", " name email role profilePic")
+    .populate("targetId", "name email role");
     res.json({
       list: reviewList,
     });
   } catch (error) {
-    console.error("GET ALL REVIEWS ERROR:", error);
+     console.error("GET ALL REVIEWS ERROR:", error);
     res.status(400).json({
       message: error.message,
     });
@@ -87,6 +94,7 @@ export async function getAllReviews(req, res) {
 
 //Get reviews by target(Farmer / Driver / System)
 export async function getReviewsByTarget(req, res) {
+  //const targetId = req.params.targetId;
   const { targetType, targetId } = req.params;
   let filter = { targetType };
 
@@ -95,11 +103,14 @@ export async function getReviewsByTarget(req, res) {
     filter.targetId = targetId;
   }
 
-  try {
+
+
+   try {
     const reviews = await Review.find(filter)
-      .populate("reviewer", "_id name email role profilePic")
-      .populate("targetId", "name email role")
-      .lean();
+    .populate("reviewer", "_id name email role profilePic")
+    .populate('targetId', 'name email role') // 👈 USE AWAIT
+    .lean();
+    // OR: const reviews = await Review.find(filter).exec();
 
     if (reviews.length === 0) {
       return res.json({
@@ -117,11 +128,30 @@ export async function getReviewsByTarget(req, res) {
   }
 }
 
+// Update a review by its ID
+// export async function updateReview(req, res) {
+//   const reviewId = req.params.reviewId;
+//   const updateData = req.body;
+
+//   Review.updateOne({ _id: reviewId }, updateData)
+//     .then(() => {
+//       res.json({
+//         message: "Review updated successfully",
+//       });
+//     })
+//     .catch((error) => {
+//       res.status(400).json({
+//         message: error.message,
+//       });
+//     });
+//}
+
 export async function updateReview(req, res) {
   try {
     const { reviewId } = req.params;
     const { comment, rating } = req.body;
     const userId = req.user.id;
+
 
     console.log("=== UPDATE REVIEW DEBUG ===");
     console.log("Authenticated User:", req.user);
@@ -134,26 +164,25 @@ export async function updateReview(req, res) {
       return res.status(404).json({ message: "Review not found" });
     }
 
-    if (!review.reviewer) {
-      return res
-        .status(400)
-        .json({ message: "Review has no reviewer assigned" });
+      if (!review.reviewer) {
+      return res.status(400).json({ message: "Review has no reviewer assigned" });
     }
 
     // Check ownership
     if (String(review.reviewer._id) !== String(userId)) {
-      return res
-        .status(403)
-        .json({ message: "Not authorized to edit this review" });
+    // if (review.reviewer.toString()!== userId) {
+      return res.status(403).json({ message: "Not authorized to edit this review" });
     }
 
     // Update fields
     if (comment) review.comment = comment;
     if (rating) review.rating = rating;
-    review.updatedAt = Date.now();
+    review.updatedAt = Date.now(); // update timestamp
 
     const updatedReview = await review.save();
     await updatedReview.populate("reviewer", "_id name email role profilePic");
+   
+
 
     res.json({
       message: "Review updated successfully",
@@ -167,6 +196,20 @@ export async function updateReview(req, res) {
   }
 }
 
+//Delete a review by its ID
+// export async function deleteReview(req, res) {
+//   try {
+//     await Review.deleteOne({ _id: req.params.reviewId });
+//     res.json({
+//       message: "Review deleted successfully",
+//     });
+//   } catch (error) {
+//     res.status(400).json({
+//       message: error.message,
+//     });
+//   }
+// }
+
 export async function deleteReview(req, res) {
   try {
     const { reviewId } = req.params;
@@ -177,22 +220,25 @@ export async function deleteReview(req, res) {
       return res.status(404).json({ message: "Review not found" });
     }
 
-    if (!review.reviewer) {
-      return res
-        .status(400)
-        .json({ message: "Review has no reviewer assigned" });
+     if (!review.reviewer) {
+      return res.status(400).json({ message: "Review has no reviewer assigned" });
     }
+
+    // Check ownership
+    // if (review.reviewer.toString() !== userId) {
+    // if (String(review.reviewer._id) !== String(userId)) {
+    //   return res.status(403).json({ message: "Not authorized to delete this review" });
+    // }
 
     // Check permissions: reviewer, admin, or agri officer can delete
     const isReviewer = String(review.reviewer._id) === String(userId);
-    const isAdmin = req.user.role === "admin";
-    const isAgriOfficer = req.user.role === "agriOfficer";
+    const isAdmin = req.user.role === 'admin';
+    const isAgriOfficer = req.user.role === 'agriOfficer';
 
     if (!isReviewer && !isAdmin && !isAgriOfficer) {
-      return res.status(403).json({
+      return res.status(403).json({ 
         success: false,
-        message:
-          "Not authorized to delete this review. Only the reviewer, admin, or agricultural officer can delete reviews.",
+        message: "Not authorized to delete this review. Only the reviewer, admin, or agricultural officer can delete reviews." 
       });
     }
 

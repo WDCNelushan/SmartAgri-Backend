@@ -7,14 +7,14 @@ const videoContentSchema = new mongoose.Schema({
     required: true,
     trim: true,
     unique: true,
-    maxlength: 5000
+    maxlength: 1000
   },
 
   description: {
     type: String,
     required: true,
     trim: true,
-    maxlength: 5000
+    maxlength: 1000
   },
 
   video_url: {
