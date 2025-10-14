@@ -35,12 +35,7 @@ const server = createServer(app);
 // Initialize Socket.IO
 initializeSocket(server);
 
-app.use(cors({
-    origin: ["http://localhost:3000", "http://localhost:5173", "http://127.0.0.1:5173"],
-    credentials: true,
-    methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
-    allowedHeaders: ['Content-Type', 'Authorization', 'X-Requested-With']
-}));
+;
 
 const mongoUrl = process.env.MONGO_DB_URI;
 
@@ -52,6 +47,14 @@ connection.once("open",()=>{
 })
 
 app.use(bodyParser.json());
+
+// Configure CORS
+app.use(cors({
+    origin: ["http://localhost:3000", "http://localhost:5173", "http://127.0.0.1:5173"],
+    credentials: true,
+    methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS']
+}));
+
 app.use("/api/crops", cropRouter);
 app.use("/api/users",UserRouter);
 app.use("/api/officers",OfficerRouter);
@@ -83,10 +86,9 @@ cron.schedule('0 0 * * *', async () => {
     }
 });
 
-const PORT = process.env.PORT || 5000;
 
-server.listen(PORT, () => {
-    console.log(`Server is running on port ${PORT}`);
-    console.log('Real-time notifications enabled via Socket.IO');
-    console.log('Scheduled tasks initialized');
+
+server.listen(5000, () => {
+    console.log('Server is running on port 5000');
+    console.log('Socket.IO is ready for connections');
 });
