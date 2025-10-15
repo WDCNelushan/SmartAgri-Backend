@@ -1,6 +1,6 @@
 import express from 'express';
-import { createCrop, deleteCrop, getCropById, getCrops, updateCrop, searchCrops, getOwnCrop, updateStock} from '../controllers/cropController.js';
-import { authenticateUser, farmerOnly } from '../middleware/auth.js';
+import { createCrop, deleteCrop, getCropById, getCrops, updateCrop, searchCrops, getOwnCrop, updateStock, approveCrop, detectPricingAnomalies, checkNearHarvestCrops} from '../controllers/cropController.js';
+import { authenticateUser, farmerOnly, adminOrOfficer } from '../middleware/auth.js';
 import upload from '../middleware/upload.js';
 
 const cropRouter = express.Router();
@@ -28,6 +28,15 @@ cropRouter.put("/:cropId",
     ]), 
     updateCrop
 );
+
+// Crop approval endpoint (Officers only)
+cropRouter.patch("/:cropId/approve", authenticateUser, adminOrOfficer, approveCrop);
+
+// Pricing anomaly detection endpoint (Officers only)
+cropRouter.get("/pricing/anomalies", authenticateUser, adminOrOfficer, detectPricingAnomalies);
+
+// Near harvest check endpoint (Officers only)
+cropRouter.get("/near-harvest", authenticateUser, adminOrOfficer, checkNearHarvestCrops);
 
 // Other routes
 cropRouter.get("/", getCrops);

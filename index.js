@@ -18,6 +18,7 @@ import orderRouter from './routes/orderRouter.js';
 import driverRouter from './routes/driverRouter.js';
 import tipRouter from './routes/tipRouter.js';
 import aboutUsRouter from './routes/aboutUsRouter.js';
+import notificationRouter from './routes/notificationRouter.js';
 
 
 
@@ -54,6 +55,7 @@ app.use("/api/tips", tipRouter);
 app.use("/api/aboutus", aboutUsRouter);
 app.use("/api/users", UserRouter);
 app.use("/api/orders",orderRouter);
+app.use("/api/notifications", notificationRouter);
 
 
 

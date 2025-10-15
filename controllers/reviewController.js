@@ -1,6 +1,7 @@
 import Review from "../models/reviews.js";
 import User from "../models/users.js";
 import mongoose from "mongoose";
+import NotificationService from "../services/notificationService.js";
 
 //Create a review
 export async function createReview(req, res) {
@@ -61,7 +62,26 @@ export async function createReview(req, res) {
     const savedReview = await review.save();
     await savedReview.populate("reviewer", "_id name email role profilePic");
 
-    // const populatedReview = await Review.findById(review._id).populate('reviewer', 'firstName lastName email role');
+    // Send notification to the reviewed user (farmer/driver)
+    if (savedReview.targetId && savedReview.targetType !== 'system') {
+      try {
+        const targetUser = await User.findById(savedReview.targetId);
+        if (targetUser) {
+          await NotificationService.notifyNewReview(
+            {
+              _id: savedReview._id,
+              rating: savedReview.rating,
+              reviewType: savedReview.targetType
+            },
+            userExists, // reviewer data
+            targetUser  // target user data
+          );
+        }
+      } catch (notificationError) {
+        console.error('Error sending new review notification:', notificationError);
+        // Don't fail the review creation if notification fails
+      }
+    }
 
     res.json({
       message: "Review created successfully",
@@ -240,6 +260,26 @@ export async function deleteReview(req, res) {
         success: false,
         message: "Not authorized to delete this review. Only the reviewer, admin, or agricultural officer can delete reviews." 
       });
+    }
+
+    // Send notification if admin is deleting (inappropriate review)
+    if (isAdmin && !isReviewer) {
+      try {
+        const reviewOwner = await User.findById(review.reviewer);
+        if (reviewOwner) {
+          await NotificationService.notifyReviewRemoved(
+            {
+              _id: review._id,
+              removalReason: req.body.reason || 'Policy violation'
+            },
+            req.user, // admin data
+            reviewOwner // review owner data
+          );
+        }
+      } catch (notificationError) {
+        console.error('Error sending review removed notification:', notificationError);
+        // Don't fail the deletion if notification fails
+      }
     }
 
     await Review.deleteOne({ _id: reviewId });

@@ -1,5 +1,7 @@
 import Order from "../models/order.js";
 import Crop from "../models/crops.js";
+import NotificationService from "../services/notificationService.js";
+import mongoose from "mongoose";
 
 export async function createOrder(req, res) {
     try{
@@ -70,6 +72,68 @@ export async function createOrder(req, res) {
         const order = new Order(newOrderData)
 
         await order.save()
+
+        // Send notification to farmers about new orders
+        try {
+          for (let item of orderedItems) {
+            const crop = await Crop.findOne({ cropID: item.cropId });
+            if (crop && crop.farmerId) {
+              // Convert string IDs to ObjectIds for MongoDB
+              let farmerObjectId;
+              let buyerObjectId;
+              let orderObjectId;
+              
+              try {
+                // Handle farmerId - could be string or ObjectId
+                farmerObjectId = mongoose.Types.ObjectId.isValid(crop.farmerId) 
+                  ? new mongoose.Types.ObjectId(crop.farmerId)
+                  : new mongoose.Types.ObjectId(); // fallback if invalid
+                
+                // Handle buyer ID
+                buyerObjectId = req.user && req.user._id 
+                  ? new mongoose.Types.ObjectId(req.user._id)
+                  : new mongoose.Types.ObjectId(); // fallback
+                
+                // Handle order ID
+                orderObjectId = new mongoose.Types.ObjectId(order._id);
+                
+              } catch (idError) {
+                console.error('Error converting IDs to ObjectId:', idError);
+                continue; // skip this notification if ID conversion fails
+              }
+              
+              // Structure data to match notifyNewOrder expectations
+              const orderData = {
+                _id: orderObjectId,
+                orderId: order.orderId,
+                farmerId: farmerObjectId,
+                cropType: crop.name,  // notifyNewOrder expects 'cropType'
+                quantity: item.quantity,
+                unit: 'kg',  // notifyNewOrder expects 'unit'
+                totalAmount: crop.price * item.quantity,
+                createdAt: order.date  // notifyNewOrder expects 'createdAt'
+              };
+              
+              const buyerData = {
+                _id: buyerObjectId,
+                email: req.user?.email || order.email,
+                name: req.user?.name || req.user?.email || order.email
+              };
+              
+              console.log('Sending notification with data:', { 
+                farmerId: farmerObjectId.toString(), 
+                buyerId: buyerObjectId.toString(),
+                orderId: order.orderId 
+              });
+              
+              const result = await NotificationService.notifyNewOrder(orderData, buyerData);
+              console.log('Notification result:', result.success ? 'SUCCESS' : `FAILED: ${result.error}`);
+            }
+          }
+        } catch (notificationError) {
+          console.error('Error sending new order notification:', notificationError);
+          // Don't fail the order creation if notification fails
+        }
 
         res.json({
 
@@ -166,6 +230,164 @@ export async function updateOrder(req, res) {
 
     if (!updatedOrder) {
       return res.status(404).json({ message: "Order not found with ID " + orderId });
+    }
+
+    // Send notifications based on status change
+    try {
+      if (updatedData.status) {
+        // Get buyer information (the person who placed the order)
+        const buyerEmail = updatedOrder.email;
+        
+        // Get user model for finding user details
+        const User = (await import('../models/users.js')).default;
+        
+        // Try to find the buyer by email, if not found create a placeholder ObjectId
+        let buyerObjectId;
+        try {
+          const buyer = await User.findOne({ email: buyerEmail });
+          buyerObjectId = buyer ? buyer._id : new mongoose.Types.ObjectId();
+        } catch (e) {
+          buyerObjectId = new mongoose.Types.ObjectId(); // fallback
+        }
+        
+        // Get crops from the order to find farmers
+        const Crop = (await import('../models/crops.js')).default;
+        const cropIds = updatedOrder.orderedItems.map(item => item.cropId);
+        const crops = await Crop.find({ cropID: { $in: cropIds } });
+        const farmerIds = [...new Set(crops.map(crop => crop.farmerId))];
+        
+        // Prepare order data for notifications
+        const orderData = {
+          _id: updatedOrder._id,
+          orderId: updatedOrder.orderId,
+          buyerId: buyerObjectId, // Use ObjectId for buyer
+          status: updatedData.status,
+          address: updatedOrder.address,
+          phone: updatedOrder.phone,
+          orderedItems: updatedOrder.orderedItems,
+          pickupLocation: updatedOrder.address,
+          deliveryLocation: updatedOrder.address,
+          cropType: crops.length > 0 ? crops[0].name : 'Mixed crops'
+        };
+        
+        switch (updatedData.status.toLowerCase()) {
+          case 'processing':
+            // Notify buyer that farmer is processing the order
+            for (const farmerId of farmerIds) {
+              // Convert farmerId to ObjectId
+              const farmerObjectId = mongoose.Types.ObjectId.isValid(farmerId) 
+                ? new mongoose.Types.ObjectId(farmerId)
+                : new mongoose.Types.ObjectId();
+              const farmerData = { _id: farmerObjectId, name: `Farmer ${farmerId}` };
+              await NotificationService.notifyOrderProcessing(orderData, farmerData);
+            }
+            break;
+            
+          case 'confirmed':
+            // Notify buyer that farmer confirmed the order
+            for (const farmerId of farmerIds) {
+              const farmerObjectId = mongoose.Types.ObjectId.isValid(farmerId) 
+                ? new mongoose.Types.ObjectId(farmerId)
+                : new mongoose.Types.ObjectId();
+              const farmerData = { _id: farmerObjectId, name: `Farmer ${farmerId}` };
+              await NotificationService.notifyOrderConfirmed(orderData, farmerData);
+            }
+            break;
+            
+          case 'ready for pickup':
+          case 'ready_for_pickup':
+            // Notify buyer and farmer that order is ready
+            for (const farmerId of farmerIds) {
+              const farmerObjectId = mongoose.Types.ObjectId.isValid(farmerId) 
+                ? new mongoose.Types.ObjectId(farmerId)
+                : new mongoose.Types.ObjectId();
+              const farmerData = { _id: farmerObjectId, name: `Farmer ${farmerId}` };
+              await NotificationService.notifyReadyForPickup(orderData, farmerData);
+            }
+            break;
+            
+          case 'ready for driver':
+          case 'ready_for_driver':
+            // Notify available drivers about pickup readiness
+            for (const farmerId of farmerIds) {
+              const farmerObjectId = mongoose.Types.ObjectId.isValid(farmerId) 
+                ? new mongoose.Types.ObjectId(farmerId)
+                : new mongoose.Types.ObjectId();
+              const farmerData = { 
+                _id: farmerObjectId, 
+                name: `Farmer ${farmerId}` 
+              };
+              
+              const readyForDriverResult = await NotificationService.notifyReadyForDriver(orderData, farmerData);
+              console.log(`Ready for driver notification sent: ${readyForDriverResult.success ? 'SUCCESS' : 'FAILED'}`);
+              if (readyForDriverResult.success) {
+                console.log(`Notified ${readyForDriverResult.notificationCount} drivers out of ${readyForDriverResult.totalDrivers} available`);
+              }
+            }
+            break;
+            
+          case 'in transit':
+          case 'in_transit':
+            // Notify buyer that order is in transit
+            if (updatedOrder.driverId) {
+              const driverUser = await User.findById(updatedOrder.driverId);
+              if (driverUser) {
+                const driverData = {
+                  _id: driverUser._id,
+                  name: driverUser.name || `Driver ${driverUser._id}`,
+                  phone: driverUser.phone
+                };
+                await NotificationService.notifyOrderInTransit(orderData, driverData);
+              }
+            }
+            break;
+            
+          case 'delivered':
+            // Notify buyer that order has been delivered
+            if (updatedOrder.driverId) {
+              const driverUser = await User.findById(updatedOrder.driverId);
+              if (driverUser) {
+                const driverData = {
+                  _id: driverUser._id,
+                  name: driverUser.name || `Driver ${driverUser._id}`,
+                  phone: driverUser.phone
+                };
+                await NotificationService.notifyOrderDelivered(orderData, driverData);
+              }
+            }
+            break;
+            
+          case 'completed':
+            // Notify all parties that order is completed
+            const systemData = { _id: 'system', name: 'System' };
+            await NotificationService.notifyOrderCompleted(orderData, systemData);
+            break;
+            
+          case 'cancelled':
+          case 'canceled':
+            // Notify all parties that order is cancelled
+            const cancellerData = req.user || { _id: 'system', name: 'System' };
+            await NotificationService.notifyOrderCancelled(orderData, cancellerData);
+            break;
+        }
+
+        // Special handling for driver assignment
+        if (updatedData.driverId && updatedData.driverId !== updatedOrder.driverId) {
+          // Get driver details and send assignment notification
+          const driverData = await User.findById(updatedData.driverId);
+          if (driverData && driverData.role === 'driver') {
+            const driverInfo = {
+              _id: driverData._id,
+              name: driverData.name || `Driver ${driverData._id}`,
+              phone: driverData.phone
+            };
+            await NotificationService.notifyDriverAssigned(orderData, driverInfo);
+          }
+        }
+      }
+    } catch (notificationError) {
+      console.error('Error sending order status notification:', notificationError);
+      // Don't fail the update if notification fails
     }
 
     res.status(200).json({
@@ -265,6 +487,18 @@ export async function reassignDriver(req, res) {
     order.deliveryStatus = "pending_pickup";
 
     await order.save();
+
+    // Send notification to driver about assignment
+    try {
+      const User = (await import('../models/users.js')).default;
+      const driverData = await User.findById(newDriverId);
+      if (driverData && driverData.role === 'driver') {
+        await NotificationService.notifyDriverAssigned(order, driverData);
+      }
+    } catch (notificationError) {
+      console.error('Error sending driver assignment notification:', notificationError);
+      // Don't fail the assignment if notification fails
+    }
 
     res.status(200).json({
       success: true,

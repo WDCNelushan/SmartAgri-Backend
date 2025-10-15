@@ -1,5 +1,6 @@
 import ControlPrice from "../models/ControlPrice.js";
 import azureControlPriceBlobService from "../services/azureControlPriceBlobService.js";
+import NotificationService from "../services/notificationService.js";
 
 export const addControlPriceCrops = async (req, res) => {
     try {
@@ -145,12 +146,32 @@ export async function updateControlPriceCrops(req, res) {
             updatedData.ControlPriceCropImage = uploadResult.url;
         }
         
+        // Store previous price for notification
+        const previousPrice = existingControlPrice.ControlPrice;
+        
         // Update the control price
         const updatedControlPrice = await ControlPrice.findOneAndUpdate(
             { ControlPriceID: ControlPriceID }, 
             updatedData,
             { new: true }
         );
+
+        // Send notification to farmers if price changed
+        try {
+            if (updatedData.ControlPrice && updatedData.ControlPrice !== previousPrice) {
+                await NotificationService.notifyControlPriceChange(
+                    {
+                        ...updatedControlPrice.toObject(),
+                        previousPrice: previousPrice,
+                        cropType: updatedControlPrice.CropType
+                    },
+                    req.user
+                );
+            }
+        } catch (notificationError) {
+            console.error('Error sending control price change notification:', notificationError);
+            // Don't fail the update if notification fails
+        }
         
         res.json({ 
             message: "Control Price updated successfully",

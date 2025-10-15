@@ -1,5 +1,6 @@
 import ArticleContent from '../models/articleContent.js';
 import azureContentBlobService from '../services/azureContentBlobService.js';
+import NotificationService from "../services/notificationService.js";
 
 export async function createArticle(req, res){
   try {
@@ -36,6 +37,14 @@ export async function createArticle(req, res){
 
     const article = new ArticleContent(articleData);
     await article.save();
+
+    // Send notification to all users about new article
+    try {
+      await NotificationService.notifyNewArticle(article, req.user);
+    } catch (notificationError) {
+      console.error('Error sending new article notification:', notificationError);
+      // Don't fail the article creation if notification fails
+    }
 
     res.status(201).json({
       message: 'Government article published successfully',
@@ -174,6 +183,14 @@ export async function updateArticle(req, res){
       }
     }
 
+    // Send notification to all users about content update
+    try {
+      await NotificationService.notifyContentUpdated(article, req.user, 'Article');
+    } catch (notificationError) {
+      console.error('Error sending content updated notification:', notificationError);
+      // Don't fail the update if notification fails
+    }
+
     res.json({
       message: 'Article updated successfully',
       article,
@@ -191,6 +208,14 @@ export async function deleteArticle(req, res){
     if (!article) {
       res.status(404).json({ message: 'Article not found' })
       return 
+    }
+
+    // Send notification to all users about content removal before deleting
+    try {
+      await NotificationService.notifyContentRemoved(article, req.user, 'Article');
+    } catch (notificationError) {
+      console.error('Error sending content removed notification:', notificationError);
+      // Don't fail the deletion if notification fails
     }
 
     // Delete associated image if it exists

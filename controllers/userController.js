@@ -5,6 +5,7 @@ import jwt from 'jsonwebtoken';
 import dotenv from 'dotenv';
 import mongoose from "mongoose";
 import azureUserBlobService from "../services/azureUserBlobService.js";
+import NotificationService from "../services/notificationService.js";
 dotenv.config();
 
 //Register a new user(Farmer,Buyer,Driver)
@@ -343,6 +344,16 @@ export async function CreateUser(req,res){
             }
         }
 
+        // Send notification to agri officers for new farmer registration
+        try {
+            if (role === 'farmer') {
+                await NotificationService.notifyFarmerRegistration(newUser);
+            }
+        } catch (notificationError) {
+            console.error('Error sending farmer registration notification:', notificationError);
+            // Don't fail the registration if notification fails
+        }
+
         res.status(201).json({
             success: true,
             message: "User created successfully",
@@ -444,9 +455,39 @@ export async function LoginUser(req, res) {
       });
     }
 
+    // ✅ Check for suspicious login activity
+    const currentTime = new Date();
+    const lastLoginTime = loginUser.lastLogin;
+    let isSuspiciousLogin = false;
+
+    // Check if login after long inactivity (more than 30 days)
+    if (lastLoginTime) {
+      const daysSinceLastLogin = (currentTime - lastLoginTime) / (1000 * 60 * 60 * 24);
+      if (daysSinceLastLogin > 30) {
+        isSuspiciousLogin = true;
+      }
+    }
+
     // ✅ Update last login timestamp
-    loginUser.lastLogin = new Date();
+    loginUser.lastLogin = currentTime;
     await loginUser.save(); // Save updated login time
+
+    // ✅ Send suspicious login notification if detected
+    if (isSuspiciousLogin) {
+      try {
+        await NotificationService.notifySuspiciousActivity(
+          {
+            _id: loginUser._id,
+            name: loginUser.name,
+            email: loginUser.email,
+            role: role
+          },
+          `Login after ${Math.ceil((currentTime - lastLoginTime) / (1000 * 60 * 60 * 24))} days of inactivity`
+        );
+      } catch (notificationError) {
+        console.warn("Failed to send suspicious login notification:", notificationError.message);
+      }
+    }
 
     // Generate JWT Token
     const token = jwt.sign(
@@ -1164,6 +1205,17 @@ export async function updateUserProfile(req, res) {
         // === SAVE UPDATED USER === //
         const updatedUser = await user.save();
 
+        // === SEND PROFILE UPDATE NOTIFICATION === //
+        try {
+            await NotificationService.notifyProfileUpdate({
+                _id: updatedUser._id,
+                name: updatedUser.name,
+                role: updatedUser.role
+            });
+        } catch (notificationError) {
+            console.warn("Failed to send profile update notification:", notificationError.message);
+        }
+
         res.status(200).json({
             success: true,
             message: "Profile updated successfully",
@@ -1285,6 +1337,27 @@ export async function updateFarmerStatus(req, res) {
         //Update status
         farmer.farmerDetails.status = status;
         await farmer.save();
+
+        // === SEND STATUS UPDATE NOTIFICATION === //
+        try {
+            if (status === 'approved') {
+                await NotificationService.notifyFarmerApproved(
+                    farmer._id,
+                    farmer.name,
+                    agriOfficer._id,
+                    agriOfficer.name
+                );
+            } else if (status === 'rejected') {
+                await NotificationService.notifyFarmerRejected(
+                    farmer._id,
+                    farmer.name,
+                    agriOfficer._id,
+                    agriOfficer.name
+                );
+            }
+        } catch (notificationError) {
+            console.warn("Failed to send farmer status notification:", notificationError.message);
+        }
 
         res.status(200).json({
             success: true,

@@ -1,5 +1,7 @@
 // controllers/ticketController.js
 import Ticket from "../models/tickets.js";
+import User from "../models/users.js";
+import NotificationService from "../services/notificationService.js";
 
 // controllers/ticketController.js
 export async function createTicket(req, res) {
@@ -36,6 +38,23 @@ export async function createTicket(req, res) {
     });
 
     await ticket.save();
+
+    // Send notification to admins about new ticket
+    try {
+      await NotificationService.notifyNewTicket(
+        {
+          _id: ticket._id,
+          ticketId: ticket._id.toString(),
+          subject: ticket.title,
+          priority: 'medium'
+        },
+        req.user
+      );
+    } catch (notificationError) {
+      console.error('Error sending new ticket notification:', notificationError);
+      // Don't fail the ticket creation if notification fails
+    }
+
     res.status(201).json({ message: "Ticket created successfully", ticket });
   } catch (error) {
     res.status(400).json({ message: error.message });
@@ -170,6 +189,26 @@ export async function updateTicket(req, res) {
       return res.status(404).json({ message: "Ticket not found" });
     }
 
+    // Send notification to user if status changed
+    if (status) {
+      try {
+        await NotificationService.notifyTicketStatusChange(
+          {
+            _id: ticket._id,
+            ticketId: ticket._id.toString(),
+            userId: ticket.userId._id,
+            userRole: ticket.userId.role,
+            previousStatus: ticket.status // This would need to be tracked
+          },
+          req.user,
+          status
+        );
+      } catch (notificationError) {
+        console.error('Error sending ticket status change notification:', notificationError);
+        // Don't fail the update if notification fails
+      }
+    }
+
     res.json({ message: "Ticket updated successfully", ticket });
   } catch (error) {
     res.status(400).json({ message: error.message });
@@ -237,6 +276,25 @@ console.log("REQ.USER.ID:", req.user?.id);
     ticket.updatedAt = Date.now();
 
     await ticket.save();
+
+    // Send notification to admins about new message
+    try {
+      const admins = await User.find({ role: 'admin' });
+      for (const admin of admins) {
+        await NotificationService.notifyNewTicketMessage(
+          {
+            _id: ticket._id,
+            ticketId: ticket._id.toString()
+          },
+          req.user,
+          admin
+        );
+      }
+    } catch (notificationError) {
+      console.error('Error sending new ticket message notification:', notificationError);
+      // Don't fail the reply if notification fails
+    }
+
     res.json({ message: "Reply sent successfully", ticket });
   } catch (error) {
     res.status(400).json({ message: error.message });

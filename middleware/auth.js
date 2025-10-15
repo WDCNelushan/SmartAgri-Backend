@@ -25,6 +25,7 @@ export async function authenticateUser(req,res,next){
         const user = await User.findById(decoded.id).select("-password");
         if(user){
             req.user = {...decoded, role: user.role, name: user.name, _id: user._id};
+            req.userModel = 'users'; // Add userModel for notification system
             return next();
         }
 
@@ -32,6 +33,7 @@ export async function authenticateUser(req,res,next){
         const officer = await Officer.findById(decoded.id).select("-password");
         if(officer){
             req.user= {...decoded, role: officer.role, name: officer.name, _id: officer._id};
+            req.userModel = 'officers'; // Add userModel for notification system
             return next();
         }
 

@@ -1,5 +1,6 @@
 import VideoContent from '../models/videoContent.js';
 import azureContentBlobService from '../services/azureContentBlobService.js';
+import NotificationService from "../services/notificationService.js";
 
 // Validation function to check for special characters
 function validateTextFields(title, description, tags) {
@@ -119,6 +120,14 @@ export async function createVideo(req, res){
 
     const video = new VideoContent(videoData);
     await video.save();
+
+    // Send notification to all users about new video
+    try {
+      await NotificationService.notifyNewVideo(video, req.user);
+    } catch (notificationError) {
+      console.error('Error sending new video notification:', notificationError);
+      // Don't fail the video creation if notification fails
+    }
 
     res.status(201).json({
       message: 'Tutorial video created successfully',
@@ -265,6 +274,14 @@ export async function updateVideo(req, res){
       }
     }
 
+    // Send notification to all users about content update
+    try {
+      await NotificationService.notifyContentUpdated(video, req.user, 'Video');
+    } catch (notificationError) {
+      console.error('Error sending content updated notification:', notificationError);
+      // Don't fail the update if notification fails
+    }
+
     res.json({
       message: 'Video updated successfully',
       video,
@@ -286,6 +303,14 @@ export async function deleteVideo(req, res){
       })
       return 
 
+    }
+
+    // Send notification to all users about content removal before deleting
+    try {
+      await NotificationService.notifyContentRemoved(video, req.user, 'Video');
+    } catch (notificationError) {
+      console.error('Error sending content removed notification:', notificationError);
+      // Don't fail the deletion if notification fails
     }
 
     // Delete associated video file if it exists

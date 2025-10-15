@@ -1,10 +1,27 @@
-import FAQ from "../models/faqs.js"
+import FAQ from "../models/faqs.js";
+import NotificationService from "../services/notificationService.js";
 
 //Create FAQ
 export async function createFAQ(req, res){
     try{
         const faq = new FAQ(req.body);
         await faq.save();
+
+        // Send notification to all users about new FAQ
+        try {
+            await NotificationService.notifyNewFAQ(
+                {
+                    _id: faq._id,
+                    question: faq.question,
+                    category: faq.category
+                },
+                req.user
+            );
+        } catch (notificationError) {
+            console.error('Error sending new FAQ notification:', notificationError);
+            // Don't fail the FAQ creation if notification fails
+        }
+
         res.json({
             message: "FAQ created successfully"
         });
@@ -98,7 +115,31 @@ export async function getFAQById(req, res){
 //Update FAQ
 export async function updateFAQ(req, res){
     try{
-        await FAQ.updateOne({_id: req.params.faqId}, req.body);
+        const updatedFAQ = await FAQ.findByIdAndUpdate(
+            req.params.faqId, 
+            req.body, 
+            { new: true }
+        );
+
+        if (!updatedFAQ) {
+            return res.status(404).json({ message: "FAQ not found" });
+        }
+
+        // Send notification to all users about FAQ update
+        try {
+            await NotificationService.notifyFAQUpdated(
+                {
+                    _id: updatedFAQ._id,
+                    question: updatedFAQ.question,
+                    category: updatedFAQ.category
+                },
+                req.user
+            );
+        } catch (notificationError) {
+            console.error('Error sending FAQ updated notification:', notificationError);
+            // Don't fail the FAQ update if notification fails
+        }
+
         res.json({message: "FAQ updated successfully"});
     } catch(error){
         res.status(400).json({

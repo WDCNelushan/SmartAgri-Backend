@@ -3,6 +3,7 @@ import User from "../models/users.js";
 import bcrypt from 'bcrypt';
 import jwt from 'jsonwebtoken';
 import azureOfficerBlobService from "../services/azureOfficerBlobService.js";
+import NotificationService from "../services/notificationService.js";
 
 //Register a new agri officer or another admin (Admin only)
 export async function CreateOfficer(req,res){
@@ -543,6 +544,149 @@ export async function uploadOfficerProfilePicture(req, res) {
     res.status(500).json({
       success: false,
       message: "Profile picture upload failed",
+      error: error.message
+    });
+  }
+}
+
+// === NOTIFICATION MANAGEMENT FUNCTIONS === //
+
+// Get all notifications for an officer
+export async function getOfficerNotifications(req, res) {
+  try {
+    const officer = await Officer.findById(req.user.id);
+    if (!officer) {
+      return res.status(404).json({
+        success: false,
+        message: "Officer not found"
+      });
+    }
+
+    const notifications = await NotificationService.getNotificationsByRecipient(officer._id, officer.role);
+
+    res.status(200).json({
+      success: true,
+      count: notifications.length,
+      notifications,
+      message: "Officer notifications retrieved successfully"
+    });
+
+  } catch (error) {
+    console.error("Error getting officer notifications:", error);
+    res.status(500).json({
+      success: false,
+      message: "Failed to get notifications",
+      error: error.message
+    });
+  }
+}
+
+// Mark notification as read
+export async function markNotificationAsRead(req, res) {
+  try {
+    const { notificationId } = req.params;
+    const officer = await Officer.findById(req.user.id);
+    
+    if (!officer) {
+      return res.status(404).json({
+        success: false,
+        message: "Officer not found"
+      });
+    }
+
+    const notification = await NotificationService.markAsRead(notificationId, officer._id);
+
+    res.status(200).json({
+      success: true,
+      notification,
+      message: "Notification marked as read"
+    });
+
+  } catch (error) {
+    console.error("Error marking notification as read:", error);
+    res.status(500).json({
+      success: false,
+      message: "Failed to mark notification as read",
+      error: error.message
+    });
+  }
+}
+
+// Get notification statistics for officer dashboard
+export async function getNotificationStats(req, res) {
+  try {
+    const officer = await Officer.findById(req.user.id);
+    if (!officer) {
+      return res.status(404).json({
+        success: false,
+        message: "Officer not found"
+      });
+    }
+
+    const stats = await NotificationService.getNotificationStats(officer._id, officer.role);
+
+    res.status(200).json({
+      success: true,
+      stats,
+      message: "Notification statistics retrieved successfully"
+    });
+
+  } catch (error) {
+    console.error("Error getting notification stats:", error);
+    res.status(500).json({
+      success: false,
+      message: "Failed to get notification statistics",
+      error: error.message
+    });
+  }
+}
+
+// Trigger system checks (for admin officers)
+export async function triggerSystemChecks(req, res) {
+  try {
+    const officer = await Officer.findById(req.user.id);
+    if (!officer || officer.role !== 'admin') {
+      return res.status(403).json({
+        success: false,
+        message: "Only admin officers can trigger system checks"
+      });
+    }
+
+    const results = {
+      priceAnomalies: null,
+      nearHarvestAlerts: null
+    };
+
+    // Import crop controller functions
+    const { systemDetectPricingAnomalies, checkNearHarvestCrops } = await import('./cropController.js');
+
+    // Run pricing anomaly detection
+    try {
+      results.priceAnomalies = await systemDetectPricingAnomalies();
+    } catch (error) {
+      console.error("Error running price anomaly detection:", error);
+      results.priceAnomalies = { success: false, error: error.message };
+    }
+
+    // Run near harvest checks
+    try {
+      results.nearHarvestAlerts = await checkNearHarvestCrops();
+    } catch (error) {
+      console.error("Error running near harvest checks:", error);
+      results.nearHarvestAlerts = { success: false, error: error.message };
+    }
+
+    res.status(200).json({
+      success: true,
+      message: "System checks completed",
+      results
+    });
+
+  } catch (error) {
+    console.error("Error triggering system checks:", error);
+    res.status(500).json({
+      success: false,
+      message: "Failed to trigger system checks",
       error: error.message
     });
   }

@@ -1,5 +1,6 @@
 import Tip from "../models/tips.js";
 import azureContentBlobService from '../services/azureContentBlobService.js';
+import NotificationService from "../services/notificationService.js";
 
 export async function createTips(req,res){
   try{
@@ -41,6 +42,14 @@ export async function createTips(req,res){
 
     const tip = new Tip(tipData);
     await tip.save();
+
+    // Send notification to all farmers about new tip
+    try {
+      await NotificationService.notifyNewTip(tip, req.user);
+    } catch (notificationError) {
+      console.error('Error sending new tip notification:', notificationError);
+      // Don't fail the tip creation if notification fails
+    }
     
     res.status(201).json({
         message: "New tip created successfully",
@@ -148,6 +157,14 @@ export async function deleteTip(req, res){
         return
     };    
 
+    // Send notification to farmers about content removal before deleting
+    try {
+      await NotificationService.notifyContentRemoved(tip, req.user, 'Tip');
+    } catch (notificationError) {
+      console.error('Error sending content removed notification:', notificationError);
+      // Don't fail the deletion if notification fails
+    }
+
     // Delete associated image if it exists
     if (tip.image_filename) {
       try {
@@ -224,6 +241,14 @@ export async function updateTip(req, res){
         console.error('Failed to delete old tip image:', deleteError);
         // Don't fail the update if image deletion fails
       }
+    }
+
+    // Send notification to farmers about content update
+    try {
+      await NotificationService.notifyContentUpdated(tip, req.user, 'Tip');
+    } catch (notificationError) {
+      console.error('Error sending content updated notification:', notificationError);
+      // Don't fail the update if notification fails
     }
     
     res.json({

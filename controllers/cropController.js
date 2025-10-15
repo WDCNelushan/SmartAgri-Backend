@@ -1,5 +1,7 @@
 import Crop from '../models/crops.js';
+import ControlPrice from '../models/ControlPrice.js';  
 import azureBlobService from '../services/azureBlobService.js';
+import NotificationService from "../services/notificationService.js";
 
 export async function createCrop(req, res) {
     try {
@@ -31,23 +33,54 @@ export async function createCrop(req, res) {
             additionalImageUrls = uploadResults.map(result => result.url);
         }
 
-        // Create crop data
+        // Create crop data with automatic approval
         const cropData = {
             ...req.body,
             farmerId: farmerId,
             farmerName: req.user.name, // Add farmer's name from authenticated user
             main_image: mainImageUrl,
-            additional_images: additionalImageUrls
+            additional_images: additionalImageUrls,
+            state: 'Approv' // Automatically approve the crop
         };
         
         const crop = new Crop(cropData);
         await crop.save();
+
+        // === SEND AUTOMATIC APPROVAL NOTIFICATIONS === //
+        try {
+            // Send crop status change notification to farmer
+            await NotificationService.notifyCropStatusChange(
+                { ...crop.toObject(), previousStatus: 'NotApprov' },
+                { _id: 'system', name: 'System', role: 'system' },
+                'approved'
+            );
+
+            // Notify buyers about favorite crop availability
+            const User = (await import('../models/users.js')).default;
+            const buyers = await User.find({ 
+                role: 'buyer', 
+                isBlocked: false,
+                'buyerDetails.favoriteCrops': { $in: [crop.name] }
+            });
+            
+            if (buyers.length > 0) {
+                const buyerIds = buyers.map(buyer => buyer._id);
+                await NotificationService.notifyFavoriteCropAvailable({
+                    cropType: crop.name,
+                    farmerName: crop.farmerName,
+                    cropId: crop.cropID
+                }, buyerIds);
+            }
+        } catch (notificationError) {
+            console.warn("Failed to send automatic approval notifications:", notificationError.message);
+        }
         
         res.status(201).json({
-            message: "Crop created successfully",
+            message: "Crop created and automatically approved successfully",
             cropId: crop.cropID,
             farmerId: crop.farmerId,
             farmerName: crop.farmerName,
+            status: crop.state,
             mainImageUrl: mainImageUrl,
             additionalImages: additionalImageUrls,
             crop: crop
@@ -196,12 +229,76 @@ export async function updateCrop(req, res) {
             updateData.additional_images = uploadResults.map(result => result.url);
         }
         
+        // Store previous status for notification
+        const previousStatus = existingCrop.status;
+        
+        // Check for price deviation if price is being updated
+        let priceDeviationDetails = null;
+        if (updateData.price && updateData.price !== existingCrop.price) {
+            try {
+                // Find control price for this crop type
+                const controlPrice = await ControlPrice.findOne({
+                    ControlPriceCropName: { $regex: new RegExp(existingCrop.cropType, 'i') }
+                });
+                
+                if (controlPrice && controlPrice.ControlPrice) {
+                    const farmerPrice = parseFloat(updateData.price);
+                    const controlPriceValue = parseFloat(controlPrice.ControlPrice);
+                    const deviationPercentage = Math.abs((farmerPrice - controlPriceValue) / controlPriceValue * 100);
+                    
+                    // Check if deviation is significant (above 15%)
+                    if (deviationPercentage > 15) {
+                        priceDeviationDetails = {
+                            controlPrice: controlPriceValue,
+                            type: farmerPrice > controlPriceValue ? 'above' : 'below',
+                            percentage: deviationPercentage.toFixed(2)
+                        };
+                    }
+                }
+            } catch (priceCheckError) {
+                console.error('Error checking price deviation:', priceCheckError);
+            }
+        }
+        
         // Update the crop
         const updatedCrop = await Crop.findOneAndUpdate(
             {cropID: cropId}, 
             updateData,
             { new: true }
         );
+
+        // Send notification if status changed and it's being updated by an officer
+        try {
+            if (updateData.status && updateData.status !== previousStatus && 
+                ['admin', 'agriOfficer'].includes(req.user.role)) {
+                await NotificationService.notifyCropStatusChange(
+                    { ...updatedCrop.toObject(), previousStatus }, 
+                    req.user, 
+                    updateData.status
+                );
+            }
+        } catch (notificationError) {
+            console.error('Error sending crop status change notification:', notificationError);
+            // Don't fail the update if notification fails
+        }
+
+        // Send price deviation notification if detected
+        try {
+            if (priceDeviationDetails) {
+                await NotificationService.notifyPriceDeviation(
+                    {
+                        ...updatedCrop.toObject(),
+                        farmerId: updatedCrop.farmerId,
+                        cropType: updatedCrop.cropType,
+                        price: updatedCrop.price
+                    },
+                    priceDeviationDetails
+                );
+            }
+        } catch (priceNotificationError) {
+            console.error('Error sending price deviation notification:', priceNotificationError);
+            // Don't fail the update if notification fails
+        }
         
         res.json({
             message: "Crop updated successfully",
@@ -511,6 +608,92 @@ export async function advancedSearchCrops(req, res) {
 }
 
 // Update stock quantity endpoint
+// Approve or reject crop (Officers only)
+export async function approveCrop(req, res) {
+    try {
+        // Only officers can approve/reject crops
+        if (!['admin', 'agriOfficer'].includes(req.user.role)) {
+            return res.status(403).json({
+                message: "Only agricultural officers and admins can approve crops"
+            });
+        }
+
+        const { cropId } = req.params;
+        const { status, rejectionReason } = req.body;
+
+        // Validate status
+        const validStatuses = ['approved', 'rejected', 'pending'];
+        if (!validStatuses.includes(status)) {
+            return res.status(400).json({
+                message: "Invalid status. Must be 'approved', 'rejected', or 'pending'"
+            });
+        }
+
+        // Find the crop
+        const crop = await Crop.findOne({ cropID: cropId });
+        if (!crop) {
+            return res.status(404).json({
+                message: "Crop not found"
+            });
+        }
+
+        const previousStatus = crop.status;
+        
+        // Update crop status
+        const updateData = { status };
+        if (status === 'rejected' && rejectionReason) {
+            updateData.rejectionReason = rejectionReason;
+        }
+
+        const updatedCrop = await Crop.findOneAndUpdate(
+            { cropID: cropId },
+            updateData,
+            { new: true }
+        );
+
+        // Send notification to farmer
+        try {
+            await NotificationService.notifyCropStatusChange(
+                { ...updatedCrop.toObject(), previousStatus },
+                req.user,
+                status
+            );
+
+            // If crop is approved, notify buyers about favorite crop availability
+            if (status === 'approved') {
+                const User = (await import('../models/users.js')).default;
+                const buyers = await User.find({ 
+                    role: 'buyer', 
+                    isBlocked: false,
+                    'buyerDetails.favoriteCrops': { $in: [updatedCrop.name] }
+                });
+                
+                if (buyers.length > 0) {
+                    const buyerIds = buyers.map(buyer => buyer._id);
+                    await NotificationService.notifyFavoriteCropAvailable({
+                        cropType: updatedCrop.name,
+                        farmerName: updatedCrop.farmerName || 'Unknown Farmer',
+                        cropId: updatedCrop.cropID
+                    }, buyerIds);
+                }
+            }
+        } catch (notificationError) {
+            console.error('Error sending crop approval notification:', notificationError);
+        }
+
+        res.status(200).json({
+            message: `Crop ${status} successfully`,
+            crop: updatedCrop
+        });
+
+    } catch (error) {
+        console.error("Error approving/rejecting crop:", error);
+        res.status(500).json({
+            message: error.message
+        });
+    }
+}
+
 export async function updateStock(req, res) {
     try {
         const { quantity } = req.body;
@@ -541,6 +724,22 @@ export async function updateStock(req, res) {
         crop.quantity = quantity;
         await crop.save();
 
+        // === CHECK FOR LOW STOCK AND SEND NOTIFICATION === //
+        const LOW_STOCK_THRESHOLD = 10; // Define low stock threshold
+        if (quantity <= LOW_STOCK_THRESHOLD && quantity > 0) {
+            try {
+                await NotificationService.notifyLowStock(
+                    crop._id,
+                    crop.cropID,
+                    crop.name,
+                    quantity,
+                    crop.farmer
+                );
+            } catch (notificationError) {
+                console.warn("Failed to send low stock notification:", notificationError.message);
+            }
+        }
+
         res.status(200).json({
             success: true,
             message: "Stock updated successfully",
@@ -559,5 +758,209 @@ export async function updateStock(req, res) {
             message: "Error updating stock",
             error: error.message
         });
+    }
+}
+
+// Function to detect pricing anomalies and notify agri officers
+export async function detectPricingAnomalies(req, res) {
+    try {
+        // Get all control prices
+        const controlPrices = await ControlPrice.find({});
+        const anomalies = [];
+
+        for (const controlPrice of controlPrices) {
+            // Find all crops of this type
+            const crops = await Crop.find({
+                cropType: { $regex: new RegExp(controlPrice.ControlPriceCropName, 'i') },
+                price: { $exists: true, $ne: null }
+            });
+
+            if (crops.length > 0) {
+                const controlPriceValue = parseFloat(controlPrice.ControlPrice);
+                let totalDeviation = 0;
+                let deviationCount = 0;
+                let affectedFarmers = [];
+
+                crops.forEach(crop => {
+                    const cropPrice = parseFloat(crop.price);
+                    const deviation = Math.abs((cropPrice - controlPriceValue) / controlPriceValue * 100);
+                    
+                    if (deviation > 20) { // Anomaly threshold: 20% deviation
+                        totalDeviation += deviation;
+                        deviationCount++;
+                        affectedFarmers.push({
+                            farmerId: crop.farmerId,
+                            farmerName: crop.farmerName,
+                            cropPrice: cropPrice,
+                            deviation: deviation.toFixed(2)
+                        });
+                    }
+                });
+
+                // If more than 30% of farmers have significant deviation, it's an anomaly
+                if (deviationCount > 0 && (deviationCount / crops.length) > 0.3) {
+                    const averageDeviation = (totalDeviation / deviationCount).toFixed(2);
+                    
+                    const anomaly = {
+                        cropType: controlPrice.ControlPriceCropName,
+                        controlPriceId: controlPrice._id,
+                        averageDeviation: averageDeviation,
+                        affectedFarmers: affectedFarmers.length,
+                        totalFarmers: crops.length,
+                        affectedPercentage: ((affectedFarmers.length / crops.length) * 100).toFixed(2),
+                        farmerDetails: affectedFarmers
+                    };
+
+                    anomalies.push(anomaly);
+
+                    // Send notification to agri officers
+                    try {
+                        await NotificationService.notifyPricingAnomaly({
+                            cropType: controlPrice.ControlPriceCropName,
+                            controlPriceId: controlPrice._id,
+                            averageDeviation: averageDeviation,
+                            affectedFarmers: affectedFarmers.length
+                        });
+                    } catch (notificationError) {
+                        console.error('Error sending pricing anomaly notification:', notificationError);
+                    }
+                }
+            }
+        }
+
+        res.json({
+            success: true,
+            message: "Pricing anomaly detection completed",
+            anomaliesDetected: anomalies.length,
+            anomalies: anomalies
+        });
+
+    } catch (error) {
+        console.error("Error detecting pricing anomalies:", error);
+        res.status(500).json({
+            success: false,
+            message: "Error detecting pricing anomalies",
+            error: error.message
+        });
+    }
+}
+
+// Function to manually trigger pricing anomaly detection (system/cron job)
+export async function systemDetectPricingAnomalies() {
+    try {
+        console.log('Starting automated pricing anomaly detection...');
+        
+        const controlPrices = await ControlPrice.find({});
+        let anomaliesDetected = 0;
+
+        for (const controlPrice of controlPrices) {
+            const crops = await Crop.find({
+                cropType: { $regex: new RegExp(controlPrice.ControlPriceCropName, 'i') },
+                price: { $exists: true, $ne: null }
+            });
+
+            if (crops.length > 0) {
+                const controlPriceValue = parseFloat(controlPrice.ControlPrice);
+                let totalDeviation = 0;
+                let deviationCount = 0;
+
+                crops.forEach(crop => {
+                    const cropPrice = parseFloat(crop.price);
+                    const deviation = Math.abs((cropPrice - controlPriceValue) / controlPriceValue * 100);
+                    
+                    if (deviation > 20) {
+                        totalDeviation += deviation;
+                        deviationCount++;
+                    }
+                });
+
+                if (deviationCount > 0 && (deviationCount / crops.length) > 0.3) {
+                    const averageDeviation = (totalDeviation / deviationCount).toFixed(2);
+                    
+                    try {
+                        await NotificationService.notifyPricingAnomaly({
+                            cropType: controlPrice.ControlPriceCropName,
+                            controlPriceId: controlPrice._id,  
+                            averageDeviation: averageDeviation,
+                            affectedFarmers: deviationCount
+                        });
+                        anomaliesDetected++;
+                    } catch (notificationError) {
+                        console.error('Error sending pricing anomaly notification:', notificationError);
+                    }
+                }
+            }
+        }
+
+        console.log(`Pricing anomaly detection completed. ${anomaliesDetected} anomalies detected.`);
+        return { success: true, anomaliesDetected };
+
+    } catch (error) {
+        console.error("Error in system pricing anomaly detection:", error);
+        return { success: false, error: error.message };
+    }
+}
+
+// Function to check for crops near harvest and send notifications
+export async function checkNearHarvestCrops(req, res) {
+    try {
+        const DAYS_BEFORE_HARVEST = 7; // Alert 7 days before harvest
+        const today = new Date();
+        const alertDate = new Date(today.getTime() + (DAYS_BEFORE_HARVEST * 24 * 60 * 60 * 1000));
+
+        // Find crops with harvest dates within the alert period
+        const nearHarvestCrops = await Crop.find({
+            harvestDate: {
+                $gte: today,
+                $lte: alertDate
+            },
+            status: 'approved'
+        }).populate('farmer', 'name email');
+
+        let notificationsSent = 0;
+
+        for (const crop of nearHarvestCrops) {
+            try {
+                const daysUntilHarvest = Math.ceil((crop.harvestDate - today) / (1000 * 60 * 60 * 24));
+                
+                await NotificationService.notifyNearHarvest(
+                    crop._id,
+                    crop.cropID,
+                    crop.name,
+                    crop.harvestDate,
+                    daysUntilHarvest,
+                    crop.farmer._id
+                );
+                
+                notificationsSent++;
+            } catch (notificationError) {
+                console.warn(`Failed to send near harvest notification for crop ${crop.cropID}:`, notificationError.message);
+            }
+        }
+
+        if (res) {
+            res.status(200).json({
+                success: true,
+                message: `Near harvest check completed. ${notificationsSent} notifications sent.`,
+                data: {
+                    totalCropsChecked: nearHarvestCrops.length,
+                    notificationsSent,
+                    alertDays: DAYS_BEFORE_HARVEST
+                }
+            });
+        }
+
+        return { success: true, notificationsSent, totalCropsChecked: nearHarvestCrops.length };
+
+    } catch (error) {
+        console.error("Error checking near harvest crops:", error);
+        if (res) {
+            res.status(500).json({
+                success: false,
+                message: "Error checking near harvest crops",
+                error: error.message
+            });
+        }
+        return { success: false, error: error.message };
     }
 }

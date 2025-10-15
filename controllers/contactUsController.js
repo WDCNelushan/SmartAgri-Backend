@@ -1,4 +1,6 @@
 import ContactUs from "../models/contactUs.js";
+import User from "../models/users.js";
+import NotificationService from "../services/notificationService.js";
 
 // Create contact message
 export async function createContact(req, res) {
@@ -29,6 +31,21 @@ export async function createContact(req, res) {
     });
 
         await contact.save();
+
+        // Send notification to admins about new contact form
+        try {
+            await NotificationService.notifyNewContactForm(
+                {
+                    _id: contact._id,
+                    subject: contact.subject
+                },
+                req.user
+            );
+        } catch (notificationError) {
+            console.error('Error sending new contact form notification:', notificationError);
+            // Don't fail the contact form submission if notification fails
+        }
+
         res.json({ message: "Message sent successfully" });
     } catch (error) {
         res.status(400).json({ message: error.message });
@@ -116,6 +133,24 @@ export async function replyToContact(req, res) {
 
     if (!contact) {
       return res.status(404).json({ message: "Message not found" });
+    }
+
+    // Send notification to user about query reply
+    try {
+      const user = await User.findById(contact.userId);
+      if (user) {
+        await NotificationService.notifyQueryReplied(
+          {
+            _id: contact._id,
+            subject: contact.subject
+          },
+          req.user, // admin data
+          user      // user data
+        );
+      }
+    } catch (notificationError) {
+      console.error('Error sending query replied notification:', notificationError);
+      // Don't fail the reply if notification fails
     }
 
     // ✅ Simulate sending email (you can integrate nodemailer later)

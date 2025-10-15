@@ -1,0 +1,83 @@
+{
+  "id": "smartagri-notification-env",
+  "name": "SmartAgri Notification Environment",
+  "values": [
+    {
+      "key": "base_url",
+      "value": "http://localhost:3000",
+      "enabled": true,
+      "type": "default"
+    },
+    {
+      "key": "jwt_token",
+      "value": "",
+      "enabled": true,
+      "type": "secret",
+      "description": "JWT token obtained from login"
+    },
+    {
+      "key": "farmer_id",
+      "value": "",
+      "enabled": true,
+      "type": "default",
+      "description": "Farmer user ID for testing"
+    },
+    {
+      "key": "buyer_id",
+      "value": "",
+      "enabled": true,
+      "type": "default",
+      "description": "Buyer user ID for testing"
+    },
+    {
+      "key": "driver_id",
+      "value": "",
+      "enabled": true,
+      "type": "default",
+      "description": "Driver user ID for testing"
+    },
+    {
+      "key": "officer_id",
+      "value": "",
+      "enabled": true,
+      "type": "default",
+      "description": "Agricultural officer ID for testing"
+    },
+    {
+      "key": "crop_id",
+      "value": "",
+      "enabled": true,
+      "type": "default",
+      "description": "Crop ID for testing"
+    },
+    {
+      "key": "order_id",
+      "value": "",
+      "enabled": true,
+      "type": "default",
+      "description": "Order ID for testing"
+    },
+    {
+      "key": "ticket_id",
+      "value": "",
+      "enabled": true,
+      "type": "default",
+      "description": "Support ticket ID for testing"
+    },
+    {
+      "key": "notification_id",
+      "value": "",
+      "enabled": true,
+      "type": "default",
+      "description": "Notification ID for testing"
+    },
+    {
+      "key": "control_price_id",
+      "value": "",
+      "enabled": true,
+      "type": "default",
+      "description": "Control price ID for testing"
+    }
+  ],
+  "_postman_variable_scope": "environment"
+}
