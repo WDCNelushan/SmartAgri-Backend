@@ -73,7 +73,7 @@ export async function createOrder(req, res) {
 
         await order.save()
 
-        // Send notification to farmers about new orders
+        // Send notifications to farmers about new orders
         try {
           for (let item of orderedItems) {
             const crop = await Crop.findOne({ cropID: item.cropId });
@@ -111,7 +111,10 @@ export async function createOrder(req, res) {
                 quantity: item.quantity,
                 unit: 'kg',  // notifyNewOrder expects 'unit'
                 totalAmount: crop.price * item.quantity,
-                createdAt: order.date  // notifyNewOrder expects 'createdAt'
+                createdAt: order.date,  // notifyNewOrder expects 'createdAt'
+                pickupLocation: order.address, // For driver notifications
+                deliveryLocation: order.address, // For driver notifications
+                driverId: order.driverId // Include driver ID
               };
               
               const buyerData = {
@@ -120,16 +123,75 @@ export async function createOrder(req, res) {
                 name: req.user?.name || req.user?.email || order.email
               };
               
-              console.log('Sending notification with data:', { 
+              console.log('Sending farmer notification with data:', { 
                 farmerId: farmerObjectId.toString(), 
                 buyerId: buyerObjectId.toString(),
-                orderId: order.orderId 
+                orderId: order.orderId,
+                driverId: order.driverId || 'Not assigned'
               });
               
-              const result = await NotificationService.notifyNewOrder(orderData, buyerData);
-              console.log('Notification result:', result.success ? 'SUCCESS' : `FAILED: ${result.error}`);
+              // Send notification to farmer
+              const farmerResult = await NotificationService.notifyNewOrder(orderData, buyerData);
+              console.log('Farmer notification result:', farmerResult.success ? 'SUCCESS' : `FAILED: ${farmerResult.error}`);
             }
           }
+          
+          // NEW: Send notification to driver if one is assigned during order creation
+          if (order.driverId) {
+            try {
+              const User = (await import('../models/users.js')).default;
+              const driverUser = await User.findById(order.driverId);
+              
+              if (driverUser && driverUser.role === 'driver') {
+                console.log('Sending driver notification for new order assignment...');
+                
+                // Get crop details for driver notification
+                const firstCrop = await Crop.findOne({ cropID: orderedItems[0].cropId });
+                const totalQuantity = orderedItems.reduce((sum, item) => sum + item.quantity, 0);
+                const cropTypes = [];
+                
+                for (let item of orderedItems) {
+                  const crop = await Crop.findOne({ cropID: item.cropId });
+                  if (crop) {
+                    cropTypes.push(`${item.quantity}kg ${crop.name}`);
+                  }
+                }
+                
+                const orderData = {
+                  _id: new mongoose.Types.ObjectId(order._id),
+                  orderId: order.orderId,
+                  pickupLocation: order.address,
+                  deliveryLocation: order.address,
+                  totalQuantity: totalQuantity,
+                  cropTypes: cropTypes.join(', '),
+                  customerPhone: order.phone,
+                  customerEmail: order.email
+                };
+                
+                const driverData = {
+                  _id: driverUser._id,
+                  name: driverUser.name,
+                  email: driverUser.email
+                };
+                
+                const driverResult = await NotificationService.notifyDriverNewOrderAssignment(orderData, driverData);
+                console.log('Driver notification result:', driverResult.success ? 'SUCCESS' : `FAILED: ${driverResult.error}`);
+                
+                // Log successful driver assignment
+                if (driverResult.success) {
+                  console.log(`✅ Driver ${driverUser.name} notified about new order assignment: ${order.orderId}`);
+                }
+              } else {
+                console.log(`⚠️ Driver with ID ${order.driverId} not found or not a valid driver`);
+              }
+            } catch (driverNotificationError) {
+              console.error('Error sending driver notification:', driverNotificationError);
+              // Don't fail the order creation if driver notification fails
+            }
+          } else {
+            console.log('ℹ️ No driver assigned during order creation');
+          }
+          
         } catch (notificationError) {
           console.error('Error sending new order notification:', notificationError);
           // Don't fail the order creation if notification fails
@@ -222,6 +284,72 @@ export async function updateOrder(req, res) {
     const { orderId } = req.params; // custom orderId from URL
     const updatedData = req.body;   // values to update
 
+    // VALIDATION: Check if trying to set status to "ready for pickup" without driver
+    if (updatedData.status && 
+        (updatedData.status.toLowerCase() === 'ready for pickup' || 
+         updatedData.status.toLowerCase() === 'ready_for_pickup')) {
+      
+      // First, get the current order to check if driver is assigned
+      const currentOrder = await Order.findOne({ orderId: orderId });
+      
+      if (!currentOrder) {
+        return res.status(404).json({ message: "Order not found with ID " + orderId });
+      }
+      
+      // Check if driver is assigned (either in current order or being assigned in this update)
+      const hasCurrentDriver = currentOrder.driverId && currentOrder.driverId.trim() !== '';
+      const hasNewDriver = updatedData.driverId && updatedData.driverId.trim() !== '';
+      
+      if (!hasCurrentDriver && !hasNewDriver) {
+        // Get available drivers to suggest in error response
+        try {
+          const User = (await import('../models/users.js')).default;
+          const availableDrivers = await User.find({ 
+            role: 'driver', 
+            'driverDetails.isAvailable': true 
+          }).select('_id name phone driverDetails.vehicles.vehicleType').limit(5);
+          
+          return res.status(400).json({
+            success: false,
+            message: "Cannot set order to 'ready for pickup' without assigning a driver first.",
+            errorCode: "DRIVER_REQUIRED",
+            orderId: orderId,
+            instructions: {
+              step1: "First assign a driver to this order using PUT /orders/" + orderId + " with 'driverId' field",
+              step2: "Then you can set the status to 'ready for pickup'",
+              step3: "Both buyer and driver will receive notifications when order is ready for pickup"
+            },
+            availableDrivers: availableDrivers.map(driver => ({
+              id: driver._id,
+              name: driver.name,
+              phone: driver.phone,
+              vehicleType: driver.driverDetails?.vehicles?.[0]?.vehicleType || 'Unknown'
+            })),
+            suggestedAction: availableDrivers.length > 0 
+              ? `Assign one of the ${availableDrivers.length} available drivers first`
+              : "No drivers currently available. Please contact admin to add drivers.",
+            apiExample: {
+              method: "PUT",
+              url: `/orders/${orderId}`,
+              body: {
+                driverId: "DRIVER_ID_HERE",
+                status: "ready for pickup"
+              }
+            }
+          });
+        } catch (driverQueryError) {
+          // Fallback error response if driver query fails
+          return res.status(400).json({
+            success: false,
+            message: "Cannot set order to 'ready for pickup' without assigning a driver first. Please assign a driver before setting the order as ready for pickup.",
+            errorCode: "DRIVER_REQUIRED",
+            orderId: orderId,
+            instructions: "Use PUT /orders/" + orderId + " with 'driverId' field to assign a driver first"
+          });
+        }
+      }
+    }
+
     const updatedOrder = await Order.findOneAndUpdate(
       { orderId: orderId },         // find by orderId instead of _id
       updatedData,
@@ -261,6 +389,7 @@ export async function updateOrder(req, res) {
           _id: updatedOrder._id,
           orderId: updatedOrder.orderId,
           buyerId: buyerObjectId, // Use ObjectId for buyer
+          driverId: updatedOrder.driverId, // Include driver ID for notifications
           status: updatedData.status,
           address: updatedOrder.address,
           phone: updatedOrder.phone,
@@ -296,13 +425,30 @@ export async function updateOrder(req, res) {
             
           case 'ready for pickup':
           case 'ready_for_pickup':
-            // Notify buyer and farmer that order is ready
+            // Debug: Log the orderData to see what's being passed
+            console.log('🔍 Ready for pickup - orderData:', {
+              orderId: orderData.orderId,
+              driverId: orderData.driverId,
+              driverIdType: typeof orderData.driverId,
+              hasDriverId: !!orderData.driverId
+            });
+            
+            // Notify buyer and driver (if assigned) that order is ready for pickup
             for (const farmerId of farmerIds) {
               const farmerObjectId = mongoose.Types.ObjectId.isValid(farmerId) 
                 ? new mongoose.Types.ObjectId(farmerId)
                 : new mongoose.Types.ObjectId();
               const farmerData = { _id: farmerObjectId, name: `Farmer ${farmerId}` };
-              await NotificationService.notifyReadyForPickup(orderData, farmerData);
+              
+              const readyForPickupResult = await NotificationService.notifyReadyForPickup(orderData, farmerData);
+              console.log(`Ready for pickup notification sent: ${readyForPickupResult.success ? 'SUCCESS' : 'FAILED'}`);
+              if (readyForPickupResult.success) {
+                console.log(`Notified ${readyForPickupResult.notificationCount} recipients`);
+                console.log(`Buyer notified: ${readyForPickupResult.buyerNotified}`);
+                console.log(`Driver notified: ${readyForPickupResult.driverNotified}`);
+              } else {
+                console.log(`Error: ${readyForPickupResult.error}`);
+              }
             }
             break;
             

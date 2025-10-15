@@ -13,9 +13,16 @@ const notificationSchema = new mongoose.Schema({
     enum: ['users', 'officers'] // Can be sent to users (farmers, buyers, drivers) or officers
   },
   recipientRole: {
-    type: String,
+    type: [String], // Changed to array to support multiple roles
     enum: ['farmer', 'buyer', 'driver', 'agriOfficer', 'admin', 'all'],
-    required: true
+    required: true,
+    validate: {
+      validator: function(roles) {
+        // Ensure at least one role is specified
+        return roles && roles.length > 0;
+      },
+      message: 'At least one recipient role must be specified'
+    }
   },
 
   // Notification content
@@ -150,7 +157,7 @@ const notificationSchema = new mongoose.Schema({
 
 // Indexes for better query performance
 notificationSchema.index({ recipient: 1, status: 1, createdAt: -1 });
-notificationSchema.index({ recipientRole: 1, status: 1 });
+notificationSchema.index({ recipientRole: 1, status: 1 }); // This will work with arrays automatically
 notificationSchema.index({ type: 1, createdAt: -1 });
 notificationSchema.index({ expiresAt: 1 }, { expireAfterSeconds: 0 }); // Auto-delete expired notifications
 notificationSchema.index({ relatedEntity: 1, relatedEntityId: 1 });

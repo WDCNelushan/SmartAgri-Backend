@@ -13,6 +13,14 @@ const getRecipientModel = (role) => {
   return ['admin', 'agriOfficer'].includes(role) ? 'officers' : 'users';
 };
 
+// Helper function to ensure recipientRole is in array format
+const formatRecipientRoles = (roles) => {
+  if (Array.isArray(roles)) {
+    return roles;
+  }
+  return [roles];
+};
+
 // Helper function to create notification
 const createNotificationHelper = async (notificationData) => {
   try {
@@ -62,7 +70,7 @@ export const notifyFarmerRegistration = async (farmerData) => {
     const notifications = agriOfficers.map(officer => ({
       recipient: officer._id,
       recipientModel: 'officers',
-      recipientRole: 'agriOfficer',
+      recipientRole: ['agriOfficer'], // Updated to array format
       title: 'New Farmer Registration',
       message: `A new farmer ${farmerData.name} has registered and is awaiting approval.`,
       type: 'farmer_registration',
@@ -95,7 +103,7 @@ export const notifyProfileUpdate = async (userData) => {
     const notificationData = {
       recipient: userData._id,
       recipientModel: getRecipientModel(userData.role),
-      recipientRole: userData.role,
+      recipientRole: [userData.role], // Updated to array format
       title: 'Profile Updated Successfully',
       message: 'Your profile information has been updated successfully.',
       type: 'profile_update',
@@ -122,7 +130,7 @@ export const notifySuspiciousActivity = async (userdata, activityDetails) => {
     const notifications = admins.map(admin => ({
       recipient: admin._id,
       recipientModel: 'officers',
-      recipientRole: 'admin',
+      recipientRole: ['admin'],
       title: 'Suspicious Activity Detected',
       message: `Suspicious login activity detected for user ${userdata.name || userdata.email}.`,
       type: 'suspicious_activity',
@@ -166,7 +174,7 @@ export const notifyCropStatusChange = async (cropData, officerData, status) => {
     const notificationData = {
       recipient: cropData.farmerId,
       recipientModel: 'users',
-      recipientRole: 'farmer',
+      recipientRole: ['farmer'],
       title: `Crop Status: ${status.charAt(0).toUpperCase() + status.slice(1)}`,
       message: statusMessages[status] || `Your crop status has been updated to ${status}.`,
       type: 'crop_status_change',
@@ -198,7 +206,7 @@ export const notifyCropHarvestReminder = async (cropData) => {
     const notificationData = {
       recipient: cropData.farmerId,
       recipientModel: 'users',
-      recipientRole: 'farmer',
+      recipientRole: ['farmer'],
       title: 'Harvest Reminder',
       message: `Your ${cropData.cropType} crop is approaching harvest date. Expected harvest: ${new Date(cropData.harvestDate).toLocaleDateString()}.`,
       type: 'crop_harvest_reminder',
@@ -231,7 +239,7 @@ export const notifyLowQuantityAlert = async (cropData) => {
     const notificationData = {
       recipient: cropData.farmerId,
       recipientModel: 'users',
-      recipientRole: 'farmer',
+      recipientRole: ['farmer'],
       title: 'Low Stock Alert',
       message: `Your ${cropData.cropType} stock is running low. Current stock: ${cropData.quantity}${cropData.unit}.`,
       type: 'low_quantity_alert',
@@ -265,7 +273,7 @@ export const notifyFavoriteCropAvailable = async (cropData, buyerIds) => {
     const notifications = buyerIds.map(buyerId => ({
       recipient: buyerId,
       recipientModel: 'users',
-      recipientRole: 'buyer',
+      recipientRole: ['buyer'],
       title: 'Favorite Crop Available',
       message: `Your favorite crop ${cropData.cropType} is now available from ${cropData.farmerName}.`,
       type: 'favorite_crop_available',
@@ -301,7 +309,7 @@ export const notifyControlPriceChange = async (controlPriceData, officerData) =>
     const notifications = farmers.map(farmer => ({
       recipient: farmer._id,
       recipientModel: 'users',
-      recipientRole: 'farmer',
+      recipientRole: ['farmer'],
       title: 'Control Price Updated',
       message: `Control price for ${controlPriceData.cropType} has been updated to LKR ${controlPriceData.controlPrice}/${controlPriceData.unit}.`,
       type: 'control_price_change',
@@ -334,7 +342,7 @@ export const notifyPriceDeviation = async (cropData, deviationDetails) => {
     const notificationData = {
       recipient: cropData.farmerId,
       recipientModel: 'users',
-      recipientRole: 'farmer',
+      recipientRole: ['farmer'],
       title: 'Price Deviation Alert',
       message: `Your ${cropData.cropType} price (LKR ${cropData.price}) is ${deviationDetails.type} the control price by ${deviationDetails.percentage}%.`,
       type: 'price_deviation',
@@ -370,7 +378,7 @@ export const notifyPricingAnomaly = async (anomalyData) => {
     const notifications = agriOfficers.map(officer => ({
       recipient: officer._id,
       recipientModel: 'officers',
-      recipientRole: 'agriOfficer',
+      recipientRole: ['agriOfficer'],
       title: 'Pricing Anomaly Detected',
       message: `Unusual pricing pattern detected for ${anomalyData.cropType}. Average deviation: ${anomalyData.averageDeviation}%.`,
       type: 'pricing_anomaly',
@@ -408,7 +416,7 @@ export const notifyNewOrder = async (orderData, buyerData) => {
     const notificationData = {
       recipient: orderData.farmerId,
       recipientModel: 'users',
-      recipientRole: 'farmer',
+      recipientRole: ['farmer'],
       title: 'New Order Received',
       message: `You have received a new order from ${buyerData.name} for ${orderData.quantity}${orderData.unit} of ${orderData.cropType}.`,
       type: 'new_order',
@@ -442,7 +450,7 @@ export const notifyOrderProcessing = async (orderData, farmerData) => {
     const notificationData = {
       recipient: orderData.buyerId,
       recipientModel: 'users',
-      recipientRole: 'buyer',
+      recipientRole: ['buyer'],
       title: 'Order Being Processed',
       message: `Your order #${orderData.orderId} is now being processed by ${farmerData.name}.`,
       type: 'order_processing',
@@ -475,7 +483,7 @@ export const notifyOrderConfirmed = async (orderData, farmerData) => {
     const notificationData = {
       recipient: orderData.buyerId,
       recipientModel: 'users',
-      recipientRole: 'buyer',
+      recipientRole: ['buyer'],
       title: 'Order Confirmed',
       message: `Your order #${orderData.orderId} has been confirmed by ${farmerData.name}.`,
       type: 'order_confirmed',
@@ -503,12 +511,22 @@ export const notifyOrderConfirmed = async (orderData, farmerData) => {
 // Ready for pickup notification to buyer
 export const notifyReadyForPickup = async (orderData, farmerData) => {
   try {
-    const notificationData = {
+    const notifications = [];
+    
+    // Debug logging
+    console.log('🔍 notifyReadyForPickup called with:');
+    console.log('   orderData.driverId:', orderData.driverId);
+    console.log('   orderData.driverId type:', typeof orderData.driverId);
+    console.log('   orderData.orderId:', orderData.orderId);
+    console.log('   Has driverId?', !!orderData.driverId);
+    
+    // Notification for buyer
+    const buyerNotificationData = {
       recipient: orderData.buyerId,
       recipientModel: 'users',
-      recipientRole: 'buyer',
+      recipientRole: ['buyer'],
       title: 'Order Ready for Pickup',
-      message: `Your order #${orderData.orderId} is ready for pickup at ${farmerData.farmLocation}.`,
+      message: `Your order #${orderData.orderId} is ready for pickup at ${farmerData.farmLocation || orderData.pickupLocation || orderData.address}.`,
       type: 'ready_for_pickup',
       relatedEntity: 'Order',
       relatedEntityId: orderData._id,
@@ -522,12 +540,57 @@ export const notifyReadyForPickup = async (orderData, farmerData) => {
       metadata: new Map([
         ['orderId', orderData.orderId],
         ['farmerName', farmerData.name],
-        ['pickupLocation', farmerData.farmLocation],
+        ['pickupLocation', farmerData.farmLocation || orderData.pickupLocation || orderData.address],
         ['readyTime', new Date()]
       ])
     };
 
-    return await createNotificationHelper(notificationData);
+    // Add buyer notification
+    notifications.push(buyerNotificationData);
+
+    // If there's an assigned driver, notify them too
+    if (orderData.driverId) {
+      const driverNotificationData = {
+        recipient: orderData.driverId,
+        recipientModel: 'users',
+        recipientRole: ['driver'],
+        title: 'Order Ready for Pickup',
+        message: `Order #${orderData.orderId} is ready for pickup. Pickup location: ${farmerData.farmLocation || orderData.pickupLocation || orderData.address}.`,
+        type: 'ready_for_pickup',
+        relatedEntity: 'Order',
+        relatedEntityId: orderData._id,
+        creator: farmerData._id,
+        creatorModel: 'users',
+        creatorRole: 'farmer',
+        priority: 'high',
+        isActionRequired: true,
+        actionUrl: `/driver/orders/${orderData._id}`,
+        expiresAt: new Date(Date.now() + 6 * 60 * 60 * 1000), // 6 hours
+        metadata: new Map([
+          ['orderId', orderData.orderId],
+          ['farmerName', farmerData.name],
+          ['pickupLocation', farmerData.farmLocation || orderData.pickupLocation || orderData.address],
+          ['readyTime', new Date()]
+        ])
+      };
+
+      // Add driver notification
+      notifications.push(driverNotificationData);
+    }
+
+    // Send all notifications
+    const results = await Promise.all(notifications.map(createNotificationHelper));
+    const successfulNotifications = results.filter(result => result.success);
+
+    return { 
+      success: true, 
+      notifications: successfulNotifications,
+      notificationCount: successfulNotifications.length,
+      totalRecipients: notifications.length,
+      buyerNotified: true,
+      driverNotified: !!orderData.driverId
+    };
+
   } catch (error) {
     console.error('Error creating ready for pickup notification:', error);
     return { success: false, error: error.message };
@@ -540,7 +603,7 @@ export const notifyReadyForDriver = async (orderData, farmerData) => {
     const notificationData = {
       recipient: null, // Will be set for each driver in the loop
       recipientModel: 'users',
-      recipientRole: 'driver',
+      recipientRole: ['driver'],
       title: 'Pickup Ready',
       message: `Order #${orderData.orderId} is ready for pickup. Farmer: ${farmerData.name}. Location: ${orderData.pickupLocation || orderData.address}.`,
       type: 'ready_for_driver',
@@ -604,7 +667,7 @@ export const notifyDriverAssigned = async (orderData, driverData) => {
     const notificationData = {
       recipient: driverData._id,
       recipientModel: 'users',
-      recipientRole: 'driver',
+      recipientRole: ['driver'],
       title: 'New Delivery Assignment',
       message: `You have been assigned to deliver order #${orderData.orderId}.`,
       type: 'driver_assigned',
@@ -631,13 +694,51 @@ export const notifyDriverAssigned = async (orderData, driverData) => {
   }
 };
 
+// New order with driver assignment notification to driver
+export const notifyDriverNewOrderAssignment = async (orderData, driverData) => {
+  try {
+    const notificationData = {
+      recipient: driverData._id,
+      recipientModel: 'users',
+      recipientRole: ['driver'],
+      title: 'New Order Assignment',
+      message: `You have been assigned to a new order #${orderData.orderId}. Items: ${orderData.cropTypes || 'Mixed items'}. Pickup from: ${orderData.pickupLocation}.`,
+      type: 'driver_assigned',
+      relatedEntity: 'Order',
+      relatedEntityId: orderData._id,
+      creator: new mongoose.Types.ObjectId(), // System generated
+      creatorModel: 'system',
+      creatorRole: 'system',
+      priority: 'high',
+      isActionRequired: true,
+      actionUrl: `/driver/orders/${orderData._id}`,
+      metadata: new Map([
+        ['orderId', orderData.orderId],
+        ['pickupLocation', orderData.pickupLocation],
+        ['deliveryLocation', orderData.deliveryLocation],
+        ['totalQuantity', orderData.totalQuantity],
+        ['cropTypes', orderData.cropTypes],
+        ['customerPhone', orderData.customerPhone],
+        ['customerEmail', orderData.customerEmail],
+        ['assignmentTime', new Date()],
+        ['orderType', 'new_order'] // Distinguish from reassignment
+      ])
+    };
+
+    return await createNotificationHelper(notificationData);
+  } catch (error) {
+    console.error('Error creating driver new order assignment notification:', error);
+    return { success: false, error: error.message };
+  }
+};
+
 // Order in transit notification to buyer
 export const notifyOrderInTransit = async (orderData, driverData) => {
   try {
     const notificationData = {
       recipient: orderData.buyerId,
       recipientModel: 'users',
-      recipientRole: 'buyer',
+      recipientRole: ['buyer'],
       title: 'Order In Transit',
       message: `Your order #${orderData.orderId} is now in transit. Driver: ${driverData.name}.`,
       type: 'order_in_transit',
@@ -669,7 +770,7 @@ export const notifyOrderDelivered = async (orderData, driverData) => {
     const notificationData = {
       recipient: orderData.buyerId,
       recipientModel: 'users',
-      recipientRole: 'buyer',
+      recipientRole: ['buyer'],
       title: 'Order Delivered',
       message: `Your order #${orderData.orderId} has been delivered successfully.`,
       type: 'order_delivered',
@@ -701,7 +802,7 @@ export const notifyOrderCompleted = async (orderData, driverData) => {
     const notificationData = {
       recipient: orderData.buyerId,
       recipientModel: 'users',
-      recipientRole: 'buyer',
+      recipientRole: ['buyer'],
       title: 'Order Completed',
       message: `Your order #${orderData.orderId} has been completed. Thank you for your purchase!`,
       type: 'order_completed',
@@ -732,7 +833,7 @@ export const notifyOrderCancelled = async (orderData, cancellerData) => {
     const notificationData = {
       recipient: orderData.buyerId,
       recipientModel: 'users',
-      recipientRole: 'buyer',
+      recipientRole: ['buyer'],
       title: 'Order Cancelled',
       message: `Your order #${orderData.orderId} has been cancelled. Please contact support if you have any questions.`,
       type: 'order_cancelled',
@@ -769,7 +870,7 @@ export const notifyNewArticle = async (articleData, adminData) => {
     const notifications = allUsers.map(user => ({
       recipient: user._id,
       recipientModel: getRecipientModel(user.role),
-      recipientRole: user.role,
+      recipientRole: formatRecipientRoles(user.role),
       title: 'New Article Published',
       message: `New article available: "${articleData.title}". Check it out for the latest farming insights.`,
       type: 'new_article',
@@ -803,7 +904,7 @@ export const notifyNewVideo = async (videoData, adminData) => {
     const notifications = allUsers.map(user => ({
       recipient: user._id,
       recipientModel: getRecipientModel(user.role),
-      recipientRole: user.role,
+      recipientRole: formatRecipientRoles(user.role),
       title: 'New Video Available',
       message: `New video uploaded: "${videoData.title}". Watch now for visual farming guidance.`,
       type: 'new_video',
@@ -837,7 +938,7 @@ export const notifyNewTip = async (tipData, adminData) => {
     const notifications = farmers.map(farmer => ({
       recipient: farmer._id,
       recipientModel: 'users',
-      recipientRole: 'farmer',
+      recipientRole: ['farmer'],
       title: 'New Farming Tip',
       message: `New farming tip: "${tipData.title}". Improve your farming practices with expert advice.`,
       type: 'new_tip',
@@ -871,7 +972,7 @@ export const notifyContentUpdated = async (contentData, adminData, contentType) 
     const notifications = allUsers.map(user => ({
       recipient: user._id,
       recipientModel: getRecipientModel(user.role),
-      recipientRole: user.role,
+      recipientRole: formatRecipientRoles(user.role),
       title: `${contentType} Updated`,
       message: `The ${contentType.toLowerCase()} "${contentData.title}" has been updated with new information.`,
       type: 'content_updated',
@@ -907,7 +1008,7 @@ export const notifyContentRemoved = async (contentData, adminData, contentType, 
     const notifications = targetUsers.map(user => ({
       recipient: user._id,
       recipientModel: getRecipientModel(user.role),
-      recipientRole: user.role,
+      recipientRole: formatRecipientRoles(user.role),
       title: `${contentType} Removed`,
       message: `The ${contentType.toLowerCase()} "${contentData.title}" has been removed.`,
       type: 'content_removed',
@@ -945,7 +1046,7 @@ export const notifyNewTicket = async (ticketData, userData) => {
     const notifications = admins.map(admin => ({
       recipient: admin._id,
       recipientModel: 'officers',
-      recipientRole: 'admin',
+      recipientRole: ['admin'],
       title: 'New Support Ticket',
       message: `New support ticket #${ticketData.ticketId} created by ${userData.name}: "${ticketData.subject}".`,
       type: 'new_ticket',
@@ -1018,7 +1119,7 @@ export const notifyNewTicketMessage = async (ticketData, senderData, recipientDa
     const notificationData = {
       recipient: recipientData._id,
       recipientModel: getRecipientModel(recipientData.role),
-      recipientRole: recipientData.role,
+      recipientRole: formatRecipientRoles(recipientData.role),
       title: 'New Ticket Message',
       message: `New message on ticket #${ticketData.ticketId} from ${senderData.name}.`,
       type: 'new_ticket_message',
@@ -1051,7 +1152,7 @@ export const notifyNewReview = async (reviewData, reviewerData, targetData) => {
     const notificationData = {
       recipient: targetData._id,
       recipientModel: getRecipientModel(targetData.role),
-      recipientRole: targetData.role,
+      recipientRole: formatRecipientRoles(targetData.role),
       title: 'New Review Received',
       message: `You have received a ${reviewData.rating}-star review from ${reviewerData.name}.`,
       type: 'new_review',
@@ -1083,7 +1184,7 @@ export const notifyReviewRemoved = async (reviewData, adminData, reviewOwnerData
     const notificationData = {
       recipient: reviewOwnerData._id,
       recipientModel: getRecipientModel(reviewOwnerData.role),
-      recipientRole: reviewOwnerData.role,
+      recipientRole: formatRecipientRoles(reviewOwnerData.role),
       title: 'Review Removed',
       message: `Your review has been removed due to policy violation. Reason: ${reviewData.removalReason}.`,
       type: 'review_removed',
@@ -1115,7 +1216,7 @@ export const notifyNewContactForm = async (contactData, userData) => {
     const notifications = admins.map(admin => ({
       recipient: admin._id,
       recipientModel: 'officers',
-      recipientRole: 'admin',
+      recipientRole: ['admin'],
       title: 'New Contact Form Submission',
       message: `New contact form submitted by ${userData.name}: "${contactData.subject}".`,
       type: 'new_contact_form',
@@ -1150,7 +1251,7 @@ export const notifyQueryReplied = async (contactData, adminData, userData) => {
     const notificationData = {
       recipient: userData._id,
       recipientModel: getRecipientModel(userData.role),
-      recipientRole: userData.role,
+      recipientRole: formatRecipientRoles(userData.role),
       title: 'Query Replied',
       message: `Your query "${contactData.subject}" has been answered by our support team.`,
       type: 'query_replied',
@@ -1183,7 +1284,7 @@ export const notifyNewFAQ = async (faqData, adminData) => {
     const notifications = allUsers.map(user => ({
       recipient: user._id,
       recipientModel: getRecipientModel(user.role),
-      recipientRole: user.role,
+      recipientRole: formatRecipientRoles(user.role),
       title: 'New FAQ Added',
       message: `New FAQ added: "${faqData.question}". Check out frequently asked questions for quick answers.`,
       type: 'new_faq',
@@ -1217,7 +1318,7 @@ export const notifyFAQUpdated = async (faqData, adminData) => {
     const notifications = allUsers.map(user => ({
       recipient: user._id,
       recipientModel: getRecipientModel(user.role),
-      recipientRole: user.role,
+      recipientRole: formatRecipientRoles(user.role),
       title: 'FAQ Updated',
       message: `FAQ updated: "${faqData.question}". The answer has been improved with latest information.`,
       type: 'faq_updated',
@@ -1258,7 +1359,7 @@ export const notifySpecificUsers = async (userIds, notificationData, creatorData
       ...notificationData,
       recipient: user._id,
       recipientModel: getRecipientModel(user.role),
-      recipientRole: user.role,
+      recipientRole: formatRecipientRoles(user.role),
       creator: creatorData._id,
       creatorModel: getRecipientModel(creatorData.role),
       creatorRole: creatorData.role
@@ -1281,7 +1382,7 @@ export const notifyUsersByRole = async (role, notificationData, creatorData) => 
       ...notificationData,
       recipient: user._id,
       recipientModel: getRecipientModel(role),
-      recipientRole: role,
+      recipientRole: formatRecipientRoles(role),
       creator: creatorData._id,
       creatorModel: getRecipientModel(creatorData.role),
       creatorRole: creatorData.role
@@ -1304,7 +1405,7 @@ export const notifySystemAnnouncement = async (announcementData) => {
       ...announcementData,
       recipient: user._id,
       recipientModel: getRecipientModel(user.role),
-      recipientRole: user.role,
+      recipientRole: formatRecipientRoles(user.role),
       creator: new mongoose.Types.ObjectId(), // System generated
       creatorModel: 'system',
       creatorRole: 'system',
@@ -1342,6 +1443,7 @@ export default {
   notifyReadyForPickup,
   notifyReadyForDriver,
   notifyDriverAssigned,
+  notifyDriverNewOrderAssignment, // New function for new order driver assignments
   notifyOrderInTransit,
   notifyOrderDelivered,
   notifyOrderCompleted,
