@@ -1,4 +1,5 @@
 import ContactUs from "../models/contactUs.js";
+import { sendReplyEmail } from "../services/emailServices.js";
 
 // Create contact message
 export async function createContact(req, res) {
@@ -127,13 +128,16 @@ export async function replyToContact(req, res) {
       return res.status(404).json({ message: "Message not found" });
     }
 
+    await sendReplyEmail(contact.email, contact.subject, replyMessage);
+
     res.json({
       success: true,
       message: "Reply sent successfully",
       contact,
     });
   } catch (error) {
-    res.status(400).json({ message: error.message });
+    console.error("Error in replyToContact:", error);
+    res.status(500).json({ message: "Failed to send reply. Please try again." });
   }
 }
 
