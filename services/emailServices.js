@@ -1,5 +1,6 @@
 // // emailServices.js
 
+
 import nodemailer from 'nodemailer';
 
 const transporter = nodemailer.createTransport({
@@ -40,7 +41,6 @@ export async function sendReplyEmail(userEmail, subject, replyMessage) {
     return false;
   }
 }
-
 
 // export async function sendApprovalEmail(userEmail, userName) {
 //   const mailOptions = {
