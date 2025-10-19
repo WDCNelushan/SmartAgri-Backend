@@ -6,7 +6,7 @@ import jwt from 'jsonwebtoken';
 import dotenv from 'dotenv';
 import mongoose from "mongoose";
 import azureUserBlobService from "../services/azureUserBlobService.js";
-import { sendApprovalEmail,sendVerificationEmail, sendPasswordResetEmail, sendAccountStatusEmail } from "../services/emailServices.js";
+//import { sendApprovalEmail,sendVerificationEmail, sendPasswordResetEmail, sendAccountStatusEmail } from "../services/emailServices.js";
 dotenv.config();
 
 //Create user (farmer,buyer,driver)
@@ -251,14 +251,14 @@ export async function CreateUser(req, res) {
     // Save user to DB
     await newUser.save();
 
-    // ✅ Send verification email
-    try {
-      await sendVerificationEmail(newUser.email, verificationToken, 'user'); // userType = 'user'
-    } catch (emailError) {
-      //console.error("Failed to send verification email:", emailError.message);
-      // Don't fail registration — just log warning
-      // User can resend verification later
-    }
+    // // ✅ Send verification email
+    // try {
+    //   await sendVerificationEmail(newUser.email, verificationToken, 'user'); // userType = 'user'
+    // } catch (emailError) {
+    //   //console.error("Failed to send verification email:", emailError.message);
+    //   // Don't fail registration — just log warning
+    //   // User can resend verification later
+    // }
 
     // Re-upload files with actual user ID (organized storage)
     if (req.files) {
@@ -440,7 +440,7 @@ export async function LoginUser(req, res) {
       });
     }
 
-    // ✅ Update last login timestamp
+    //  Update last login timestamp
     loginUser.lastLogin = new Date();
     await loginUser.save(); // Save updated login time
 
@@ -452,7 +452,7 @@ export async function LoginUser(req, res) {
         role
       },
       process.env.SECRET,
-      { expiresIn: '1d' } // Optional: set expiration
+      { expiresIn: '1d' }
     );
 
     // Send success response
@@ -528,7 +528,7 @@ export const forgotPassword = async (req, res) => {
     await user.save();
 
     // Send branded password reset email using emailService
-    await sendPasswordResetEmail(normalizedEmail, resetToken);
+  // await sendPasswordResetEmail(normalizedEmail, resetToken);
 
     return res.status(200).json({
       success: true,
@@ -1040,60 +1040,60 @@ export async function updateUserProfile(req, res) {
     }
 }
 
-//verify email
-export  async function verifyEmail(req, res) {
-  try {
-    const { token } = req.query;
+// //verify email
+// export  async function verifyEmail(req, res) {
+//   try {
+//     const { token } = req.query;
 
-    if (!token) {
-      return res.status(400).json({
-        success: false,
-        message: "Verification token is required"
-      });
-    }
+//     if (!token) {
+//       return res.status(400).json({
+//         success: false,
+//         message: "Verification token is required"
+//       });
+//     }
 
-    // Find user by token
-    let user = await User.findOne({
-      verificationToken: token,
-      verificationTokenExpiry: { $gt: Date.now() }
-    });
+//     // Find user by token
+//     let user = await User.findOne({
+//       verificationToken: token,
+//       verificationTokenExpiry: { $gt: Date.now() }
+//     });
 
-    let isOfficer = false;
+//     let isOfficer = false;
 
-    if (!user) {
-      user = await Officer.findOne({
-        verificationToken: token,
-        verificationTokenExpiry: { $gt: Date.now() }
-      });
-      isOfficer = true;
-    }
+//     if (!user) {
+//       user = await Officer.findOne({
+//         verificationToken: token,
+//         verificationTokenExpiry: { $gt: Date.now() }
+//       });
+//       isOfficer = true;
+//     }
 
-    if (!user) {
-      return res.status(400).json({
-        success: false,
-        //message: "Invalid or expired verification link"
-      });
-    }
+//     if (!user) {
+//       return res.status(400).json({
+//         success: false,
+//         //message: "Invalid or expired verification link"
+//       });
+//     }
 
-    // Mark as verified
-    user.emailVerified = true;
-    user.verificationToken = undefined;
-    user.verificationTokenExpiry = undefined;
-    await user.save();
+//     // Mark as verified
+//     user.emailVerified = true;
+//     user.verificationToken = undefined;
+//     user.verificationTokenExpiry = undefined;
+//     await user.save();
 
-    return res.status(200).json({
-      success: true,
-      message: "Email verified successfully! You can now log in."
-    });
+//     return res.status(200).json({
+//       success: true,
+//       message: "Email verified successfully! You can now log in."
+//     });
 
-  } catch (error) {
-    console.error("Email verification error:", error);
-    return res.status(500).json({
-      success: false,
-      message: "Could not verify email"
-    });
-  }
-};
+//   } catch (error) {
+//     console.error("Email verification error:", error);
+//     return res.status(500).json({
+//       success: false,
+//       message: "Could not verify email"
+//     });
+//   }
+// };
 
 //Update farmer status
 export async function updateFarmerStatus(req, res) {
@@ -1150,9 +1150,9 @@ export async function updateFarmerStatus(req, res) {
         await farmer.save();
 
         // Send approval email if approved
-        if (status === 'approved') {
-            await sendApprovalEmail(farmer.email, farmer.name);
-        }
+        // if (status === 'approved') {
+        //     await sendApprovalEmail(farmer.email, farmer.name);
+        // }
 
         res.status(200).json({
             success: true,
@@ -1220,12 +1220,12 @@ export async function blockUser(req, res) {
     await user.save();
 
     // Send email notification
-    try {
-      await sendAccountStatusEmail(user.email, 'blocked', user.role);
-    } catch (emailError) {
-      console.warn(`Failed to send block email to ${user.email}:`, emailError.message);
-      // Continue execution — don't fail API just because of email
-    }
+    // try {
+    //   await sendAccountStatusEmail(user.email, 'blocked', user.role);
+    // } catch (emailError) {
+    //   console.warn(`Failed to send block email to ${user.email}:`, emailError.message);
+    //   // Continue execution — don't fail API just because of email
+    // }
 
     res.status(200).json({
       success: true,
@@ -1299,12 +1299,12 @@ export async function unblockUser(req, res) {
     targetUser.isBlocked = false;
     await targetUser.save();
 
-     // Send email notification
-    try {
-      await sendAccountStatusEmail(targetUser.email, 'unblocked', targetUser.role);
-    } catch (emailError) {
-      console.warn(`Failed to send unblock email to ${targetUser.email}:`, emailError.message);
-    }
+    //  // Send email notification
+    // try {
+    //   await sendAccountStatusEmail(targetUser.email, 'unblocked', targetUser.role);
+    // } catch (emailError) {
+    //   console.warn(`Failed to send unblock email to ${targetUser.email}:`, emailError.message);
+    // }
 
     return res.status(200).json({
       success: true,
