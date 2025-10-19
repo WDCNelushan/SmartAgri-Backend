@@ -1,6 +1,61 @@
 import ArticleContent from '../models/articleContent.js';
 import azureContentBlobService from '../services/azureContentBlobService.js';
 
+// Validation function to check for length and special characters
+function validateArticleTextFields(title, description, body, tags) {
+  const errors = [];
+  
+  // Define forbidden special characters (blocking harmful ones)
+  const forbiddenSpecialChars = /[!@#$%^&*+=<>{}[\]\\|`~]/;
+  
+  // Validate title
+  if (title) {
+    if (title.length > 5000) {
+      errors.push('Title is too long. Maximum 5000 characters allowed.');
+    }
+    if (forbiddenSpecialChars.test(title)) {
+      errors.push('Title contains forbidden special characters (!@#$%^&*+=<>{}[\\]|`~). Only letters, numbers, spaces, and basic punctuation (.,?()-:;\'"/) are allowed.');
+    }
+  }
+  
+  // Validate description
+  if (description) {
+    if (description.length > 5000) {
+      errors.push('Description is too long. Maximum 5000 characters allowed.');
+    }
+    if (forbiddenSpecialChars.test(description)) {
+      errors.push('Description contains forbidden special characters (!@#$%^&*+=<>{}[\\]|`~). Only letters, numbers, spaces, and basic punctuation (.,?()-:;\'"/) are allowed.');
+    }
+  }
+  
+  // Validate body
+  if (body) {
+    if (body.length > 10000) {
+      errors.push('Body is too long. Maximum 10000 characters allowed.');
+    }
+    if (forbiddenSpecialChars.test(body)) {
+      errors.push('Body contains forbidden special characters (!@#$%^&*+=<>{}[\\]|`~). Only letters, numbers, spaces, and basic punctuation (.,?()-:;\'"/) are allowed.');
+    }
+  }
+  
+  // Validate tags
+  if (tags && Array.isArray(tags)) {
+    for (let i = 0; i < tags.length; i++) {
+      const tag = tags[i];
+      if (typeof tag === 'string') {
+        if (tag.length > 100) {
+          errors.push('Tag "' + tag + '" is too long. Maximum 100 characters allowed per tag.');
+        }
+        if (forbiddenSpecialChars.test(tag)) {
+          errors.push('Tag "' + tag + '" contains forbidden special characters (!@#$%^&*+=<>{}[]\\|`~). Only letters, numbers, spaces, and basic punctuation (.,?()-:;\'"/) are allowed.');
+        }
+      }
+    }
+  }
+  
+  return errors;
+}
+
 export async function createArticle(req, res){
   try {
     if (req.user.role !== 'agriOfficer') {
@@ -8,6 +63,17 @@ export async function createArticle(req, res){
         message: 'Only Agri Officer can publish government articles',
       })
       return 
+    }
+
+    // Validate title, description, body, and tags for special characters
+    const { title, description, body, tags } = req.body;
+    const validationErrors = validateArticleTextFields(title, description, body, tags);
+    
+    if (validationErrors.length > 0) {
+      return res.status(400).json({
+        message: 'Content validation failed',
+        errors: validationErrors
+      });
     }
 
     let imageUrl = null;
@@ -91,7 +157,7 @@ export async function searchArticles(req, res){
       });
     }
 
-    const searchRegex = new RegExp(search, 'i');
+    const searchRegex = new RegExp(name, 'i');
     
     const articles = await ArticleContent
       .find({
@@ -126,6 +192,17 @@ export async function updateArticle(req, res){
         message: 'Only Agri Officer can update articles',
       });
       return 
+    }
+
+    // Validate title, description, body, and tags for special characters if they are being updated
+    const { title, description, body, tags } = req.body;
+    const validationErrors = validateArticleTextFields(title, description, body, tags);
+    
+    if (validationErrors.length > 0) {
+      return res.status(400).json({
+        message: 'Content validation failed',
+        errors: validationErrors
+      });
     }
 
     const article = await ArticleContent.findById(req.params.id);
@@ -214,9 +291,16 @@ export async function deleteArticle(req, res){
 
 export const incrementArticleViews = async (req, res) => {
   try {
+    // Optional: Add rate limiting per IP to prevent rapid duplicates
+    const clientIP = req.ip || req.connection.remoteAddress;
+    const userId = req.user?._id || clientIP;
+    
     const article = await ArticleContent.findByIdAndUpdate(
       req.params.id,
-      { $inc: { view_count: 1 } },
+      { 
+        $inc: { view_count: 1 },
+        $set: { last_viewed: new Date() }
+      },
       { new: true }
     );
 
@@ -224,7 +308,11 @@ export const incrementArticleViews = async (req, res) => {
       return res.status(404).json({ message: 'Article not found' });
     }
 
-    res.json(article);
+    res.json({
+      message: "Article view recorded successfully",
+      article,
+      totalViews: article.view_count
+    });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
