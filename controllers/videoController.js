@@ -8,8 +8,6 @@ function validateTextFields(title, description, tags) {
   // Define forbidden special characters (blocking harmful ones)
   const forbiddenSpecialChars = /[!@#$%^&*+=<>{}[\]\\|`~]/;
   
-
-
   // Validate title
   if (title) {
     if (title.length > 5000) {
@@ -334,9 +332,16 @@ export async function deleteVideo(req, res){
 
 export async function incrementVideoViews(req, res){
   try {
+    // Optional: Add rate limiting per IP to prevent rapid duplicates
+    const clientIP = req.ip || req.connection.remoteAddress;
+    const userId = req.user?._id || clientIP;
+    
     const video = await VideoContent.findByIdAndUpdate(
       req.params.id,
-      { $inc: { view_count: 1 } },
+      { 
+        $inc: { view_count: 1 },
+        $set: { last_viewed: new Date() }
+      },
       { new: true }
     );
 
@@ -344,7 +349,11 @@ export async function incrementVideoViews(req, res){
       return res.status(404).json({ message: 'Video not found' });
     }
 
-    res.json(video);
+    res.json({
+      message: "Video view recorded successfully",
+      video,
+      totalViews: video.view_count
+    });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
