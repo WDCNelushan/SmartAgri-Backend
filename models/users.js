@@ -80,6 +80,16 @@ const userSchema = mongoose.Schema({
         default: null
     },
 
+    isDeactivated: {
+        type: Boolean,
+        default: false
+    },
+
+    deactivatedAt: {
+        type: Date,
+        default: null
+    },
+
     lastLogin: {
         type: Date,
         default: Date.now // Will update on each login
