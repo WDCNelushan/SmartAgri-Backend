@@ -5,21 +5,20 @@ const articleContentSchema = new mongoose.Schema({
   title: {
     type: String,
     required: true,
-    trim: true,
     unique: true,
-    maxlength: 200
+    maxlength: 5000
   },
 
   description: {
     type: String,
     required: true,
-    trim: true,
-    maxlength: 1000 // Slightly longer summary
+    maxlength: 5000
   },
 
   body: {
     type: String,
-    required: true // Full article content
+    required: true,
+    maxlength: 10000 // Full article content
   },
 
   image: {
