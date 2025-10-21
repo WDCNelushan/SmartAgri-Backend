@@ -1,6 +1,4 @@
 // emailServices.js
-// // emailServices.js
-
 
 import nodemailer from 'nodemailer';
 
@@ -14,7 +12,6 @@ const transporter = nodemailer.createTransport({
 
 
 export async function sendApprovalEmail(userEmail, userName) {
-export async function sendReplyEmail(userEmail, subject, replyMessage) {
   const mailOptions = {
     from: `"SmartAgri Support" <${process.env.EMAIL_USER}>`,
     to: userEmail,
@@ -30,16 +27,6 @@ export async function sendReplyEmail(userEmail, subject, replyMessage) {
         </div>
         <p>If you have any questions, contact our support team.</p>
         <p>Best regards,<br><strong>SmartAgri Team</strong></p>
-    subject: `Re: ${subject}`,
-    html: `
-      <div style="font-family: Arial, sans-serif; max-width: 600px; margin: auto; padding: 20px; border: 1px solid #e0e0e0; border-radius: 10px;">
-        <h2 style="color: #2ecc71;">Hello,</h2>
-        <p>Thank you for contacting SmartAgri. Here is a reply from our support team:</p>
-        <div style="background-color: #f9f9f9; padding: 15px; border-left: 4px solid #2ecc71; margin: 20px 0; font-style: italic;">
-          "${replyMessage}"
-        </div>
-        <p>If you need further assistance, feel free to reply to this email or contact us again through the platform.</p>
-        <p>Best regards,<br><strong>SmartAgri Support Team</strong></p>
         <hr>
         <small style="color: #888;">This is an automated message. Please do not reply directly.</small>
       </div>
@@ -48,10 +35,10 @@ export async function sendReplyEmail(userEmail, subject, replyMessage) {
 
   try {
     await transporter.sendMail(mailOptions);
-    console.log(`Reply email sent to ${userEmail}`);
+    console.log(`Approval email sent to ${userEmail}`);
     return true;
   } catch (error) {
-    console.error("Error sending reply email:", error);
+    console.error("Error sending approval email:", error);
     return false;
   }
 }
@@ -298,6 +285,37 @@ export async function sendDeactivationEmail(to, userName, role) {
     return true;
   } catch (error) {
     console.error(`❌ Failed to send deactivation email to ${to}:`, error);
+    return false;
+  }
+}
+
+export async function sendReplyEmail(userEmail, subject, replyMessage) {
+  const mailOptions = {
+    from: `"SmartAgri Support" <${process.env.EMAIL_USER}>`,
+    to: userEmail,
+    replyTo: process.env.EMAIL_USER,
+
+    html: `
+      <div style="font-family: Arial, sans-serif; max-width: 600px; margin: auto; padding: 20px; border: 1px solid #e0e0e0; border-radius: 10px;">
+        <h2 style="color: #2ecc71;">Hello,</h2>
+        <p>Thank you for contacting SmartAgri. Here is a reply from our support team:</p>
+        <div style="background-color: #f9f9f9; padding: 15px; border-left: 4px solid #2ecc71; margin: 20px 0; font-style: italic;">
+          "${replyMessage}"
+        </div>
+        <p>If you need further assistance, feel free to reply to this email or contact us again through the platform.</p>
+        <p>Best regards,<br><strong>SmartAgri Support Team</strong></p>
+        <hr>
+        <small style="color: #888;">This is an automated message. Please do not reply directly.</small>
+      </div>
+    `
+  };
+
+  try {
+    await transporter.sendMail(mailOptions);
+    console.log(`Reply email sent to ${userEmail}`);
+    return true;
+  } catch (error) {
+    console.error("Error sending reply email:", error);
     return false;
   }
 }
