@@ -80,6 +80,16 @@ const officerSchema = mongoose.Schema({
         type: Date
     },
 
+    isDeactivated: {
+        type: Boolean,
+        default: false
+    },
+    
+    deactivatedAt: {
+        type: Date,
+        default: null
+    }
+
 });
 
 const Officer = mongoose.model('officers',officerSchema);

@@ -209,3 +209,60 @@ export async function deleteReview(req, res) {
     });
   }
 }
+
+export async function getAverageRating(req, res) {
+  try {
+    const { targetId } = req.params;
+
+    // Validate ObjectId
+    if (!mongoose.Types.ObjectId.isValid(targetId)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid user ID"
+      });
+    }
+
+    // Check if user exists and is farmer/driver
+    const user = await User.findById(targetId);
+    if (!user || !['farmer', 'driver'].includes(user.role)) {
+      return res.status(404).json({
+        success: false,
+        message: "Farmer or Driver not found"
+      });
+    }
+
+    // Calculate average rating
+    const result = await Review.aggregate([
+      {
+        $match: {
+          targetType: { $in: ['farmer', 'driver'] },
+          targetId: new mongoose.Types.ObjectId(targetId)
+        }
+      },
+      {
+        $group: {
+          _id: null,
+          avgRating: { $avg: '$rating' },
+          count: { $sum: 1 }
+        }
+      }
+    ]);
+
+    const avgData = result[0];
+    const average = avgData ? parseFloat(avgData.avgRating.toFixed(1)) : 0;
+    const count = avgData ? avgData.count : 0;
+
+    return res.json({
+      success: true,
+      rating: average > 0 ? average : null,
+      reviewCount: count
+    });
+
+  } catch (error) {
+    console.error("Error fetching average rating:", error);
+    return res.status(500).json({
+      success: false,
+      message: "Server error"
+    });
+  }
+}

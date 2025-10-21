@@ -230,3 +230,92 @@ export async function sendAccountStatusEmail(to, status, role) {
     return false;
   }
 }
+
+/**
+ * Sends email notification when user deactivates their own account
+ * @param {string} to - Recipient email
+ * @param {string} userName - Full name of the user
+ * @param {string} role - User role (farmer, buyer, driver, agriOfficer)
+ */
+export async function sendDeactivationEmail(to, userName, role) {
+  const html = `
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Your Account Has Been Deactivated</title>
+  <style>
+    body { font-family: 'Segoe UI', sans-serif; background: #f8f9fa; color: #333; line-height: 1.6; }
+    .container { max-width: 600px; margin: 30px auto; padding: 30px; background: white; border-radius: 12px; box-shadow: 0 4px 12px rgba(0,0,0,0.1); }
+    .header { text-align: center; color: #d32f2f; }
+    .content { margin: 20px 0; }
+    .footer { margin-top: 30px; font-size: 0.9em; color: #666; text-align: center; }
+    .highlight { background-color: #fff3cd; padding: 12px; border-left: 4px solid #ffc107; margin: 15px 0; border-radius: 4px; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="header">
+      <h2>⚠️ Account Deactivated</h2>
+    </div>
+    <div class="content">
+      <p>Dear ${userName},</p>
+      <p>We have successfully deactivated your SmartAgri account as requested.</p>
+
+      <p>If you ever wish to reactivate your account, please contact our support team at <a href="mailto:support@smartagri.lk">support@smartagri.lk</a>.</p>
+      <p>Thank you for being part of SmartAgri!</p>
+    </div>
+    <div class="footer">
+      &copy; ${new Date().getFullYear()} SmartAgri. All rights reserved.
+    </div>
+  </div>
+</body>
+</html>`;
+
+  const mailOptions = {
+    from: `"SmartAgri Support" <${process.env.EMAIL_USER}>`,
+    to,
+    subject: "Your SmartAgri Account Has Been Deactivated",
+    html
+  };
+
+  try {
+    await transporter.sendMail(mailOptions);
+    console.log(`✅ Deactivation email sent to ${to}`);
+    return true;
+  } catch (error) {
+    console.error(`❌ Failed to send deactivation email to ${to}:`, error);
+    return false;
+  }
+}
+
+export async function sendReplyEmail(userEmail, subject, replyMessage) {
+  const mailOptions = {
+    from: `"SmartAgri Support" <${process.env.EMAIL_USER}>`,
+    to: userEmail,
+    replyTo: process.env.EMAIL_USER,
+
+    html: `
+      <div style="font-family: Arial, sans-serif; max-width: 600px; margin: auto; padding: 20px; border: 1px solid #e0e0e0; border-radius: 10px;">
+        <h2 style="color: #2ecc71;">Hello,</h2>
+        <p>Thank you for contacting SmartAgri. Here is a reply from our support team:</p>
+        <div style="background-color: #f9f9f9; padding: 15px; border-left: 4px solid #2ecc71; margin: 20px 0; font-style: italic;">
+          "${replyMessage}"
+        </div>
+        <p>If you need further assistance, feel free to reply to this email or contact us again through the platform.</p>
+        <p>Best regards,<br><strong>SmartAgri Support Team</strong></p>
+        <hr>
+        <small style="color: #888;">This is an automated message. Please do not reply directly.</small>
+      </div>
+    `
+  };
+
+  try {
+    await transporter.sendMail(mailOptions);
+    console.log(`Reply email sent to ${userEmail}`);
+    return true;
+  } catch (error) {
+    console.error("Error sending reply email:", error);
+    return false;
+  }
+}

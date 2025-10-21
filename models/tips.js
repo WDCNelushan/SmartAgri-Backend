@@ -41,18 +41,23 @@ const tipSchema = new mongoose.Schema({
     type: String, 
     enum: ['agriofficer', 'admin'],
     default: 'agriofficer'
-},
+  },
+
+  liked_users: {
+    type: Array,
+    default: []
+  },
 
   publish_date: { 
     type: Date, 
     default: Date.now 
-},
+  },
 
   status: { 
     type: String, 
     enum: ['active', 'inactive'], 
     default: 'active' 
-},
+  },
 
   tags: [{ type: String }],
 
