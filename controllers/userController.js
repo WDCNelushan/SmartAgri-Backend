@@ -41,44 +41,6 @@ export async function CreateUser(req, res) {
       profilePicUrl = result.url;
     }
 
-    // Additional file uploads for role-specific requirements
-
-    // Handle image uploads if files are provided
-    // Use req.body values as fallback if available
-    if (req.body.profilePic) profilePicUrl = req.body.profilePic;
-    farmPicturesUrls = req.body.farmPictures || [];
-    shopPicturesUrls = req.body.shopPictures || [];
-    vehiclePicturesUrls = req.body.vehiclePictures || [];
-
-    // Upload profile picture if file is provided
-    if (req.files && req.files.profilePicture && req.files.profilePicture[0]) {
-        const uploadResult = await azureUserBlobService.uploadProfilePicture(req.files.profilePicture[0], 'temp-user');
-        profilePicUrl = uploadResult.url;
-    }
-
-        // Upload role-specific images if files are provided
-        if (role === 'farmer' && req.files && req.files.farmPictures) {
-            const uploadResults = await azureUserBlobService.uploadFarmPictures(req.files.farmPictures, 'temp-farmer');
-            farmPicturesUrls = uploadResults.map(result => result.url);
-        }
-
-        if (role === 'buyer' && req.files && req.files.shopPictures) {
-            const uploadResults = await azureUserBlobService.uploadShopPictures(req.files.shopPictures, 'temp-buyer');
-            shopPicturesUrls = uploadResults.map(result => result.url);
-        }
-
-        if (role === 'driver' && req.files && req.files.vehiclePictures) {
-            const uploadResults = await azureUserBlobService.uploadVehiclePictures(req.files.vehiclePictures, 'temp-driver');
-            vehiclePicturesUrls = uploadResults.map(result => result.url);
-        }
-    
-        // Validate common fields
-        if(!email || !name || !nic || !phone || !address || !district || !password || !role){
-            return res.status(400).json({
-                success: false,
-                message: "All common fields are required"
-            });
-        }
     // Upload farm pictures
     if (role === 'farmer' && req.files && req.files.farmPictures) {
       const results = await azureUserBlobService.uploadFarmPictures(req.files.farmPictures, 'temp-farmer');
@@ -291,14 +253,14 @@ export async function CreateUser(req, res) {
     // Save user to DB
     await newUser.save();
 
-    // // ✅ Send verification email
-    // try {
-    //   await sendVerificationEmail(newUser.email, verificationToken, 'user'); // userType = 'user'
-    // } catch (emailError) {
-    //   //console.error("Failed to send verification email:", emailError.message);
-    //   // Don't fail registration — just log warning
-    //   // User can resend verification later
-    // }
+    // ✅ Send verification email
+    try {
+      await sendVerificationEmail(newUser.email, verificationToken, 'user'); // userType = 'user'
+    } catch (emailError) {
+      console.error("Failed to send verification email:", emailError.message);
+      // Don't fail registration — just log warning
+      // User can resend verification later
+    }
 
     // Re-upload files with actual user ID (organized storage)
     if (req.files) {
@@ -337,93 +299,11 @@ export async function CreateUser(req, res) {
           vehiclePicturesUrls,
           updates
         );
-      } catch (fileUploadError) {
-        console.warn("Error during file re-upload:", fileUploadError.message);
+
+      } catch (err) {
+        console.warn("Error during re-upload:", err.message);
       }
     }
-
-    // After successful user creation, re-upload images with actual user ID for better organization
-        if (req.files) {
-            try {
-                let updatedProfilePic = newUser.profilePic;
-                let updatedFarmPictures = newUser.farmerDetails?.farmPictures || [];
-                let updatedShopPictures = newUser.buyerDetails?.shopPictures || [];
-                let updatedVehiclePictures = newUser.driverDetails?.vehicles[0]?.vehiclePictures || [];
-
-                // Re-upload profile picture with actual user ID
-                if (req.files.profilePicture && req.files.profilePicture[0]) {
-                    const uploadResult = await azureUserBlobService.uploadProfilePicture(req.files.profilePicture[0], newUser._id);
-                    updatedProfilePic = uploadResult.url;
-                }
-
-                // Re-upload role-specific images with actual user ID
-                if (role === 'farmer' && req.files.farmPictures) {
-                    const uploadResults = await azureUserBlobService.uploadFarmPictures(req.files.farmPictures, newUser._id);
-                    updatedFarmPictures = uploadResults.map(result => result.url);
-                }
-
-                if (role === 'buyer' && req.files.shopPictures) {
-                    const uploadResults = await azureUserBlobService.uploadShopPictures(req.files.shopPictures, newUser._id);
-                    updatedShopPictures = uploadResults.map(result => result.url);
-                }
-
-                if (role === 'driver' && req.files.vehiclePictures) {
-                    const uploadResults = await azureUserBlobService.uploadVehiclePictures(req.files.vehiclePictures, newUser._id);
-                    updatedVehiclePictures = uploadResults.map(result => result.url);
-                }
-
-                // Update user with new URLs (with proper user ID in path)
-                const updateData = { profilePic: updatedProfilePic };
-                if (role === 'farmer') {
-                    updateData['farmerDetails.farmPictures'] = updatedFarmPictures;
-                }
-                if (role === 'buyer') {
-                    updateData['buyerDetails.shopPictures'] = updatedShopPictures;
-                }
-                if (role === 'driver') {
-                    updateData['driverDetails.vehicles.0.vehiclePictures'] = updatedVehiclePictures;
-                }
-
-                await User.findByIdAndUpdate(newUser._id, updateData);
-
-                // Clean up temporary uploaded files
-                try {
-                    if (profilePicUrl && profilePicUrl !== updatedProfilePic) {
-                        const tempBlobName = azureUserBlobService.extractBlobNameFromUrl(profilePicUrl);
-                        await azureUserBlobService.deleteFile(tempBlobName);
-                    }
-                    
-                    if (role === 'farmer' && farmPicturesUrls.length > 0) {
-                        const tempBlobNames = farmPicturesUrls.filter(url => !updatedFarmPictures.includes(url))
-                            .map(url => azureUserBlobService.extractBlobNameFromUrl(url));
-                        if (tempBlobNames.length > 0) {
-                            await azureUserBlobService.deleteMultipleFiles(tempBlobNames);
-                        }
-                    }
-
-                    if (role === 'buyer' && shopPicturesUrls.length > 0) {
-                        const tempBlobNames = shopPicturesUrls.filter(url => !updatedShopPictures.includes(url))
-                            .map(url => azureUserBlobService.extractBlobNameFromUrl(url));
-                        if (tempBlobNames.length > 0) {
-                            await azureUserBlobService.deleteMultipleFiles(tempBlobNames);
-                        }
-                    }
-
-                    if (role === 'driver' && vehiclePicturesUrls.length > 0) {
-                        const tempBlobNames = vehiclePicturesUrls.filter(url => !updatedVehiclePictures.includes(url))
-                            .map(url => azureUserBlobService.extractBlobNameFromUrl(url));
-                        if (tempBlobNames.length > 0) {
-                            await azureUserBlobService.deleteMultipleFiles(tempBlobNames);
-                        }
-                    }
-                } catch (cleanupError) {
-                    console.warn("Failed to clean up temporary files:", cleanupError.message);
-                }
-
-            } catch (reuploadError) {
-                console.warn("Failed to re-upload images with user ID:", reuploadError.message);
-            }
-        }
 
     // Final response
     res.status(201).json({
@@ -529,7 +409,7 @@ export async function LoginUser(req, res) {
       });
     }
 
-    // // Check if email is verified
+     // Check if email is verified
     // if (!loginUser.emailVerified) {
     //   return res.status(403).json({
     //     success: false,
@@ -616,7 +496,6 @@ const generateToken = () => {
   return crypto.randomBytes(32).toString('hex');
 };
 
-// POST /api/auth/forgot-password
 export const forgotPassword = async (req, res) => {
   try {
     const { email } = req.body;
@@ -658,7 +537,7 @@ export const forgotPassword = async (req, res) => {
     await user.save();
 
     // Send branded password reset email using emailService
-  // await sendPasswordResetEmail(normalizedEmail, resetToken);
+   await sendPasswordResetEmail(normalizedEmail, resetToken);
 
     return res.status(200).json({
       success: true,
@@ -940,7 +819,7 @@ export async function updateUserProfile(req, res) {
             numberPlate
         } = req.body;
 
-        // === IMAGE UPLOADS (using azureUserBlobService, similar to CreateUser) ===
+        // IMAGE UPLOADS (using azureUserBlobService, similar to CreateUser) ===
         let profilePicUrl = user.profilePic;
         let farmPicturesUrls = user.farmerDetails?.farmPictures || [];
         let shopPicturesUrls = user.buyerDetails?.shopPictures || [];
@@ -1058,12 +937,12 @@ export async function updateUserProfile(req, res) {
         // Profile picture
         if (profilePicUrl) user.profilePic = profilePicUrl;
 
-        // === FARMER: Update Farm Pictures ===
+        // FARMER: Update Farm Pictures
         if (user.role === "farmer" && farmPicturesUrls) {
-            user.farmerDetails.farmPictures = farmPicturesUrls;
+            user.farmerDetails.farmPictures = farmPicturesUrls; 
         }
 
-        // === BUYER: Update Shop Details ===
+        //  BUYER: Update Shop Details
         if (user.role === "buyer") {
             if (shopName) {
                 const shopNameFormat = /^[A-Za-z\s]+$/;
@@ -1080,7 +959,7 @@ export async function updateUserProfile(req, res) {
             }
         }
 
-    // === DRIVER: Update Driver Details (single vehicle + availability) ===
+    // DRIVER: Update Driver Details (single vehicle + availability)
     if (user.role === "driver") {
       if (licenseNumber) {
         const licenseFormat = /^B\d{7}$/i;
@@ -1138,7 +1017,7 @@ export async function updateUserProfile(req, res) {
       }
     }
 
-        // === SAVE UPDATED USER ===
+        // SAVE UPDATED USER
         const updatedUser = await user.save();
 
         res.status(200).json({
@@ -1170,60 +1049,60 @@ export async function updateUserProfile(req, res) {
     }
 }
 
-// //verify email
-// export  async function verifyEmail(req, res) {
-//   try {
-//     const { token } = req.query;
+//verify email
+export  async function verifyEmail(req, res) {
+  try {
+    const { token } = req.query;
 
-//     if (!token) {
-//       return res.status(400).json({
-//         success: false,
-//         message: "Verification token is required"
-//       });
-//     }
+    if (!token) {
+      return res.status(400).json({
+        success: false,
+        message: "Verification token is required"
+      });
+    }
 
-//     // Find user by token
-//     let user = await User.findOne({
-//       verificationToken: token,
-//       verificationTokenExpiry: { $gt: Date.now() }
-//     });
+    // Find user by token
+    let user = await User.findOne({
+      verificationToken: token,
+      verificationTokenExpiry: { $gt: Date.now() }
+    });
 
-//     let isOfficer = false;
+    let isOfficer = false;
 
-//     if (!user) {
-//       user = await Officer.findOne({
-//         verificationToken: token,
-//         verificationTokenExpiry: { $gt: Date.now() }
-//       });
-//       isOfficer = true;
-//     }
+    if (!user) {
+      user = await Officer.findOne({
+        verificationToken: token,
+        verificationTokenExpiry: { $gt: Date.now() }
+      });
+      isOfficer = true;
+    }
 
-//     if (!user) {
-//       return res.status(400).json({
-//         success: false,
-//         //message: "Invalid or expired verification link"
-//       });
-//     }
+    if (!user) {
+      return res.status(400).json({
+        success: false,
+        //message: "Invalid or expired verification link"
+      });
+    }
 
-//     // Mark as verified
-//     user.emailVerified = true;
-//     user.verificationToken = undefined;
-//     user.verificationTokenExpiry = undefined;
-//     await user.save();
+    // Mark as verified
+    user.emailVerified = true;
+    user.verificationToken = undefined;
+    user.verificationTokenExpiry = undefined;
+    await user.save();
 
-//     return res.status(200).json({
-//       success: true,
-//       message: "Email verified successfully! You can now log in."
-//     });
+    return res.status(200).json({
+      success: true,
+      message: "Email verified successfully! You can now log in."
+    });
 
-//   } catch (error) {
-//     console.error("Email verification error:", error);
-//     return res.status(500).json({
-//       success: false,
-//       message: "Could not verify email"
-//     });
-//   }
-// };
+  } catch (error) {
+    console.error("Email verification error:", error);
+    return res.status(500).json({
+      success: false,
+      message: "Could not verify email"
+    });
+  }
+};
 
 //Update farmer status
 export async function updateFarmerStatus(req, res) {
@@ -1280,9 +1159,9 @@ export async function updateFarmerStatus(req, res) {
         await farmer.save();
 
         // Send approval email if approved
-        // if (status === 'approved') {
-        //     await sendApprovalEmail(farmer.email, farmer.name);
-        // }
+        if (status === 'approved') {
+            await sendApprovalEmail(farmer.email, farmer.name);
+        }
 
         res.status(200).json({
             success: true,
@@ -1350,12 +1229,11 @@ export async function blockUser(req, res) {
     await user.save();
 
     // Send email notification
-    // try {
-    //   await sendAccountStatusEmail(user.email, 'blocked', user.role);
-    // } catch (emailError) {
-    //   console.warn(`Failed to send block email to ${user.email}:`, emailError.message);
-    //   // Continue execution — don't fail API just because of email
-    // }
+    try {
+      await sendAccountStatusEmail(user.email, 'blocked', user.role);
+    } catch (emailError) {
+      console.warn(`Failed to send block email to ${user.email}:`, emailError.message);
+    }
 
     res.status(200).json({
       success: true,
@@ -1429,12 +1307,12 @@ export async function unblockUser(req, res) {
     targetUser.isBlocked = false;
     await targetUser.save();
 
-    //  // Send email notification
-    // try {
-    //   await sendAccountStatusEmail(targetUser.email, 'unblocked', targetUser.role);
-    // } catch (emailError) {
-    //   console.warn(`Failed to send unblock email to ${targetUser.email}:`, emailError.message);
-    // }
+     // Send email notification
+    try {
+      await sendAccountStatusEmail(targetUser.email, 'unblocked', targetUser.role);
+    } catch (emailError) {
+      console.warn(`Failed to send unblock email to ${targetUser.email}:`, emailError.message);
+    }
 
     return res.status(200).json({
       success: true,
@@ -1450,8 +1328,6 @@ export async function unblockUser(req, res) {
     });
   }
 }
-//I added these two functions for complete my review management. If there are any conflicts, sry......
-//Do not dare to delete.... -_-
 
 // Get all farmers
 export async function getFarmers(req, res) {
@@ -1860,7 +1736,5 @@ export async function changePassword(req, res) {
     });
   }
 }
-//Approve farmer account deletion
 
-//Deactivate inactive user accounts by admin (last 2 years )
 

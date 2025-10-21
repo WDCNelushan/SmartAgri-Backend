@@ -14,7 +14,7 @@ OfficerRouter.patch("/profile", authenticateUser,userImageUpload, updateOfficerP
 OfficerRouter.get('/active-users', authenticateUser, adminOnly, getActiveUsers);
 OfficerRouter.get('/inactive-users', authenticateUser, adminOnly, getInactiveUsers);
 OfficerRouter.get('/dashboard-stats', authenticateUser, adminOnly, getDashboardStats);
-OfficerRouter.get('/dashboard-stats', authenticateUser, agriOfficerOnly, agriOfficerOverview);
+OfficerRouter.get('/agriofficerdashboard-stats', authenticateUser, agriOfficerOnly, agriOfficerOverview);
 OfficerRouter.get('/full-user-report', authenticateUser, adminOnly, getFullUserReport);
 OfficerRouter.get('/:id', authenticateUser, getOfficers);
 

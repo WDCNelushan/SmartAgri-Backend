@@ -2,11 +2,18 @@
 import mongoose from 'mongoose';
 import Officer from "../models/officers.js";
 import User from "../models/users.js";
+import Review from '../models/reviews.js';
+import Ticket from '../models/tickets.js';
+import FAQ from '../models/faqs.js';
+import Contact from '../models/contactUs.js';
+import Tip from '../models/tips.js';
+import VideoContent from '../models/videoContent.js';
+import ArticleContent from '../models/articleContent.js';
 import bcrypt from 'bcrypt';
 import jwt from 'jsonwebtoken';
 import dotenv from 'dotenv';
 import crypto from 'crypto';
-//import { sendVerificationEmail } from '../services/emailServices.js';
+import { sendVerificationEmail } from '../services/emailServices.js';
 import azureUserBlobService from "../services/azureUserBlobService.js";
 import azureOfficerBlobService from "../services/azureOfficerBlobService.js";
 
@@ -168,13 +175,13 @@ export async function CreateOfficer(req, res) {
     // Save officer to DB
     await newOfficer.save();
 
-    // // Send verification email
-    // try {
-    //   await sendVerificationEmail(newOfficer.email, verificationToken, 'officer');
-    // } catch (emailError) {
-    //   console.error("Failed to send verification email:", emailError.message);
-    //   // Don't fail registration — user can resend later
-    // }
+    // Send verification email
+    try {
+      await sendVerificationEmail(newOfficer.email, verificationToken, 'officer');
+    } catch (emailError) {
+      console.error("Failed to send verification email:", emailError.message);
+      // Don't fail registration — user can resend later
+    }
 
     // Re-upload profile picture with actual officer ID (organized storage)
     if (req.files && req.files.profilePicture && req.files.profilePicture[0]) {
@@ -195,7 +202,6 @@ export async function CreateOfficer(req, res) {
         }
       } catch (uploadError) {
         console.warn("Failed to re-upload officer profile picture:", uploadError.message);
-        // Proceed even if re-upload fails
       }
     }
 
@@ -609,11 +615,6 @@ export async function uploadOfficerProfilePicture(req, res) {
   }
 }
 
-import Review from '../models/reviews.js';
-import Ticket from '../models/tickets.js';
-import FAQ from '../models/faqs.js';
-import Contact from '../models/contactUs.js';
-
 export async function getDashboardStats(req, res) {
   try {
     // Fetch non-deactivated users and officers
@@ -644,6 +645,7 @@ export async function getDashboardStats(req, res) {
       return true;
     };
 
+    // Helper: Is user inactive?
      const isInactive = (user, isFarmer = false) => {
       if (user.isBlocked) return false;
       if (!user.lastLogin) return false;
@@ -705,7 +707,7 @@ export async function getDashboardStats(req, res) {
       }
     });
 
-    // 🔧 COMMUNICATION STATS
+    // COMMUNICATION STATS
     const [reviews, contacts, tickets, faqs] = await Promise.all([
       Review.find().populate('reviewer', 'name').lean(),
       Contact.find().lean(),
@@ -791,9 +793,7 @@ export async function getFullUserReport(req, res) {
     const oneWeekAgo = new Date();
     oneWeekAgo.setDate(oneWeekAgo.getDate() - 7);
 
-    // ================================
     // Role-wise Active Users (logged in within last 7 days)
-    // ================================
     const activeUsersByRole = {
       farmer: farmers.filter(f =>
         !f.isBlocked &&
@@ -823,9 +823,7 @@ export async function getFullUserReport(req, res) {
       ).length
     };
 
-    // ================================
     // Role-wise Inactive Users (logged in >7 days ago, not blocked, approved if farmer)
-    // ================================
     const inactiveUsersByRole = {
       farmer: farmers.filter(f =>
         !f.isBlocked &&
@@ -855,9 +853,7 @@ export async function getFullUserReport(req, res) {
       ).length
     };
 
-    // ================================
     // Role-wise Blocked Users
-    // ================================
     const blockedUsersByRole = {
       farmer: farmers.filter(f => f.isBlocked).length,
       buyer: buyers.filter(b => b.isBlocked).length,
@@ -866,17 +862,13 @@ export async function getFullUserReport(req, res) {
       admin: admins.filter(a => a.isBlocked).length
     };
 
-    // ================================
     // Summary Counts
-    // ================================
     const totalActive = Object.values(activeUsersByRole).reduce((a, b) => a + b, 0);
     const totalInactive = Object.values(inactiveUsersByRole).reduce((a, b) => a + b, 0);
     const totalBlocked = Object.values(blockedUsersByRole).reduce((a, b) => a + b, 0);
     const pendingFarmers = farmers.filter(f => f.farmerDetails?.status === 'pending').length;
 
-    // ================================
     // District Summary
-    // ================================
     const allDistricts = [
       "Colombo", "Gampaha", "Kalutara", "Kandy", "Matale", "Nuwara Eliya", "Galle",
       "Matara", "Hambantota", "Jaffna", "Kilinochchi", "Mannar", "Vavuniya", "Mullaitivu",
@@ -901,9 +893,7 @@ export async function getFullUserReport(req, res) {
       }
     });
 
-    // ================================
     // Final Response
-    // ================================
     return res.status(200).json({
       success: true,
       data: {
@@ -934,9 +924,6 @@ export async function getFullUserReport(req, res) {
     });
   }
 }
-import Tip from '../models/tips.js';
-import VideoContent from '../models/videoContent.js';
-import ArticleContent from '../models/articleContent.js';
 
 export async function agriOfficerOverview(req, res) {
   try {
