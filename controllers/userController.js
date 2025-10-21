@@ -41,6 +41,44 @@ export async function CreateUser(req, res) {
       profilePicUrl = result.url;
     }
 
+    // Additional file uploads for role-specific requirements
+
+    // Handle image uploads if files are provided
+    // Use req.body values as fallback if available
+    if (req.body.profilePic) profilePicUrl = req.body.profilePic;
+    farmPicturesUrls = req.body.farmPictures || [];
+    shopPicturesUrls = req.body.shopPictures || [];
+    vehiclePicturesUrls = req.body.vehiclePictures || [];
+
+    // Upload profile picture if file is provided
+    if (req.files && req.files.profilePicture && req.files.profilePicture[0]) {
+        const uploadResult = await azureUserBlobService.uploadProfilePicture(req.files.profilePicture[0], 'temp-user');
+        profilePicUrl = uploadResult.url;
+    }
+
+        // Upload role-specific images if files are provided
+        if (role === 'farmer' && req.files && req.files.farmPictures) {
+            const uploadResults = await azureUserBlobService.uploadFarmPictures(req.files.farmPictures, 'temp-farmer');
+            farmPicturesUrls = uploadResults.map(result => result.url);
+        }
+
+        if (role === 'buyer' && req.files && req.files.shopPictures) {
+            const uploadResults = await azureUserBlobService.uploadShopPictures(req.files.shopPictures, 'temp-buyer');
+            shopPicturesUrls = uploadResults.map(result => result.url);
+        }
+
+        if (role === 'driver' && req.files && req.files.vehiclePictures) {
+            const uploadResults = await azureUserBlobService.uploadVehiclePictures(req.files.vehiclePictures, 'temp-driver');
+            vehiclePicturesUrls = uploadResults.map(result => result.url);
+        }
+    
+        // Validate common fields
+        if(!email || !name || !nic || !phone || !address || !district || !password || !role){
+            return res.status(400).json({
+                success: false,
+                message: "All common fields are required"
+            });
+        }
     // Upload farm pictures
     if (role === 'farmer' && req.files && req.files.farmPictures) {
       const results = await azureUserBlobService.uploadFarmPictures(req.files.farmPictures, 'temp-farmer');
@@ -299,11 +337,93 @@ export async function CreateUser(req, res) {
           vehiclePicturesUrls,
           updates
         );
-
-      } catch (err) {
-        console.warn("Error during re-upload:", err.message);
+      } catch (fileUploadError) {
+        console.warn("Error during file re-upload:", fileUploadError.message);
       }
     }
+
+    // After successful user creation, re-upload images with actual user ID for better organization
+        if (req.files) {
+            try {
+                let updatedProfilePic = newUser.profilePic;
+                let updatedFarmPictures = newUser.farmerDetails?.farmPictures || [];
+                let updatedShopPictures = newUser.buyerDetails?.shopPictures || [];
+                let updatedVehiclePictures = newUser.driverDetails?.vehicles[0]?.vehiclePictures || [];
+
+                // Re-upload profile picture with actual user ID
+                if (req.files.profilePicture && req.files.profilePicture[0]) {
+                    const uploadResult = await azureUserBlobService.uploadProfilePicture(req.files.profilePicture[0], newUser._id);
+                    updatedProfilePic = uploadResult.url;
+                }
+
+                // Re-upload role-specific images with actual user ID
+                if (role === 'farmer' && req.files.farmPictures) {
+                    const uploadResults = await azureUserBlobService.uploadFarmPictures(req.files.farmPictures, newUser._id);
+                    updatedFarmPictures = uploadResults.map(result => result.url);
+                }
+
+                if (role === 'buyer' && req.files.shopPictures) {
+                    const uploadResults = await azureUserBlobService.uploadShopPictures(req.files.shopPictures, newUser._id);
+                    updatedShopPictures = uploadResults.map(result => result.url);
+                }
+
+                if (role === 'driver' && req.files.vehiclePictures) {
+                    const uploadResults = await azureUserBlobService.uploadVehiclePictures(req.files.vehiclePictures, newUser._id);
+                    updatedVehiclePictures = uploadResults.map(result => result.url);
+                }
+
+                // Update user with new URLs (with proper user ID in path)
+                const updateData = { profilePic: updatedProfilePic };
+                if (role === 'farmer') {
+                    updateData['farmerDetails.farmPictures'] = updatedFarmPictures;
+                }
+                if (role === 'buyer') {
+                    updateData['buyerDetails.shopPictures'] = updatedShopPictures;
+                }
+                if (role === 'driver') {
+                    updateData['driverDetails.vehicles.0.vehiclePictures'] = updatedVehiclePictures;
+                }
+
+                await User.findByIdAndUpdate(newUser._id, updateData);
+
+                // Clean up temporary uploaded files
+                try {
+                    if (profilePicUrl && profilePicUrl !== updatedProfilePic) {
+                        const tempBlobName = azureUserBlobService.extractBlobNameFromUrl(profilePicUrl);
+                        await azureUserBlobService.deleteFile(tempBlobName);
+                    }
+                    
+                    if (role === 'farmer' && farmPicturesUrls.length > 0) {
+                        const tempBlobNames = farmPicturesUrls.filter(url => !updatedFarmPictures.includes(url))
+                            .map(url => azureUserBlobService.extractBlobNameFromUrl(url));
+                        if (tempBlobNames.length > 0) {
+                            await azureUserBlobService.deleteMultipleFiles(tempBlobNames);
+                        }
+                    }
+
+                    if (role === 'buyer' && shopPicturesUrls.length > 0) {
+                        const tempBlobNames = shopPicturesUrls.filter(url => !updatedShopPictures.includes(url))
+                            .map(url => azureUserBlobService.extractBlobNameFromUrl(url));
+                        if (tempBlobNames.length > 0) {
+                            await azureUserBlobService.deleteMultipleFiles(tempBlobNames);
+                        }
+                    }
+
+                    if (role === 'driver' && vehiclePicturesUrls.length > 0) {
+                        const tempBlobNames = vehiclePicturesUrls.filter(url => !updatedVehiclePictures.includes(url))
+                            .map(url => azureUserBlobService.extractBlobNameFromUrl(url));
+                        if (tempBlobNames.length > 0) {
+                            await azureUserBlobService.deleteMultipleFiles(tempBlobNames);
+                        }
+                    }
+                } catch (cleanupError) {
+                    console.warn("Failed to clean up temporary files:", cleanupError.message);
+                }
+
+            } catch (reuploadError) {
+                console.warn("Failed to re-upload images with user ID:", reuploadError.message);
+            }
+        }
 
     // Final response
     res.status(201).json({
