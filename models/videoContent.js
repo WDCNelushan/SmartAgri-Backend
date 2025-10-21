@@ -42,12 +42,6 @@ const videoContentSchema = new mongoose.Schema({
     min: 0
   },
 
-  video_duration: {
-    type: Number, // Duration in seconds
-    required: false,
-    min: 0
-  },
-
   thumbnail_image: {
     type: String,
     required: true,

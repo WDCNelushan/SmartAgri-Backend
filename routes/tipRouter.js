@@ -7,7 +7,7 @@ const tipRouter = express.Router();
 
 tipRouter.post('/', authenticateUser, agriOfficerOnly, upload.single('image'), createTips);
 tipRouter.get('/', getAllTips);
-tipRouter.get('/category/:category', getTipsByCategory);
+tipRouter.get('/category/:category', authenticateUser, getTipsByCategory);
 // tipRouter.get('/search/:term', searchTips);
 tipRouter.get("/:id", getTipById);
 tipRouter.delete('/:id', authenticateUser, adminOrOfficer, deleteTip);

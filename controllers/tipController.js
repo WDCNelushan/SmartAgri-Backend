@@ -85,6 +85,7 @@ export async function getAllTips(req, res) {
 export async function getTipsByCategory(req, res) {
   try {
     const { category } = req.params;  // /api/tips/category/:category
+    const userId = req.user?._id;
 
     if (!category || category.trim() === '') {
       return res.status(400).json({ message: 'Category is required' });
@@ -98,42 +99,17 @@ export async function getTipsByCategory(req, res) {
       .sort({ publish_date: -1 });
 
     res.json({ 
-      list: tips 
+      list: tips.map(tip => ({
+        ...tip.toObject(),
+        isLiked: userId ? tip.liked_users.some(id => id.toString() === userId.toString()) : false
+      }))
     });
 
   } catch (err) {
+    console.log(err)
     res.status(500).json({ message: 'Error fetching tips by category' });
   }
 }
-
-// export async function searchTips(req, res) {
-//   try {
-//     const { term } = req.params;  // /api/tips/search/:term
-
-//     if (!term || term.trim() === '') {
-//       return res.status(400).json({ message: 'Search term is required' });
-//     }
-
-//     const searchRegex = new RegExp(term, 'i');
-
-//     const tips = await Tip
-//       .find({ 
-//         status: 'active',
-//         $or: [
-//           { title: searchRegex },
-//           { tip_text: searchRegex },
-//           { tags: searchRegex }
-//         ]
-//       })
-//       .sort({ publish_date: -1 });
-
-//     res.json({ list: tips });
-
-//   } catch (err) {
-//     console.error("Search error:", err);
-//     res.status(500).json({ message: 'Error searching tips' });
-//   }
-// }
 
 
 export async function deleteTip(req, res){
@@ -252,17 +228,34 @@ export async function getTipById(req, res) {
 
 export async function incrementTipLikes(req, res){
   try {
-    const tip = await Tip.findByIdAndUpdate(
-      req.params.id,
-      { $inc: { likes_count: 1 } },
-      { new: true }
-    );
+    const tip = await Tip.findById(req.params.id);
+    const userId = req.user._id;
 
     if (!tip) {
       return res.status(404).json({ message: "Tip not found" });
     }
 
-    res.json(tip);
+    // Check if user already liked this tip
+    const userIndex = tip.liked_users?.findIndex(id => id.toString() === userId.toString());
+    
+    if (userIndex > -1) {
+      // User already liked - remove the like
+      tip.liked_users.splice(userIndex, 1);
+      tip.likes_count = tip.liked_users.length;
+    } else {
+      // User hasn't liked - add the like
+      tip.liked_users.push(userId);
+      tip.likes_count = tip.liked_users.length;
+    }
+
+    await tip.save();
+
+    res.json({
+      message: userIndex > -1 ? "Like removed successfully" : "Like added successfully",
+      tip,
+      isLiked: userIndex === -1,
+      totalLikes: tip.likes_count
+    });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
