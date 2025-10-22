@@ -291,7 +291,7 @@ export async function deleteArticle(req, res){
 
 export const incrementArticleViews = async (req, res) => {
   try {
-    // Optional: Add rate limiting per IP to prevent rapid duplicates
+    
     const clientIP = req.ip || req.connection.remoteAddress;
     const userId = req.user?._id || clientIP;
     
