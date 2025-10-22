@@ -1517,12 +1517,20 @@ export async function deactivateAccount(req, res) {
       });
     }
 
-    // Block admin from self-deactivation
     if (user.role === 'admin') {
-      return res.status(403).json({
-        success: false,
-        message: "Admin cannot deactivate their account"
+      // Count active (non-deactivated) admins in the Officer collection
+      const activeAdminCount = await Officer.countDocuments({
+        role: 'admin',
+        isDeactivated: { $ne: true } // or { $in: [null, false] } if field may be missing
       });
+
+      // If this admin is the only active one, prevent deactivation
+      if (activeAdminCount <= 1) {
+        return res.status(403).json({
+          success: false,
+          message: "Cannot deactivate your account: You are the only active admin. At least one admin must remain active."
+        });
+      }
     }
 
     // For farmers: check if ALL orders are delivered
@@ -1571,6 +1579,7 @@ export async function deactivateAccount(req, res) {
     });
   }
 }
+
 export async function getBlockedUsers(req, res) {
   try {
     const users = await User.find({ isBlocked: true, isDeactivated: { $ne: true } }).select('-password');
