@@ -59,18 +59,66 @@ export async function createCrop(req, res) {
         });
     }
 }
-export async function getCrops(req, res) {
+// export async function getCrops(req, res) {
 
-    try{
-        const cropList = await Crop.find();
-        res.json({
-            list: cropList
-        })
-    } catch (error) {
-        res.status(400).json({
-            message: error.message
-        });
+//     try{
+//         const cropList = await Crop.find();
+//         res.json({
+//             list: cropList
+//         })
+//     } catch (error) {
+//         res.status(400).json({
+//             message: error.message
+//         });
+//     }
+// }
+
+
+import User from '../models/users.js'; // The actual model is 'User', collection is 'users'
+
+export async function getCrops(req, res) {
+  try {
+    // Step 1: Find all active (non-deactivated) farmer IDs
+    const activeFarmers = await User.find(
+      { isDeactivated: { $ne: true } ,
+        isBlocked: { $ne: true }}, 
+      { _id: 1 } // Only get IDs
+    );
+    
+    const activeFarmerIds = activeFarmers.map(f => f._id);
+
+    // Step 2: Find only crops from active farmers AND approved state
+    const crops = await Crop.find({
+      farmerId: { $in: activeFarmerIds },
+      state: 'Approv' // Also fix typo here if needed
+    })
+      .populate({
+        path: 'farmerId',
+        model: User,
+        select: 'name email phone district profilePic farmerDetails.status'
+      })
+      .lean();
+
+    res.json({
+      success: true,
+      list: crops,
+      totalCount: crops.length
+    });
+  } catch (error) {
+    console.error("Error fetching crops:", error);
+    
+    if (error.message.includes('MissingSchemaError')) {
+      return res.status(500).json({
+        success: false,
+        message: "Failed to load farmer data. Please check model configuration."
+      });
     }
+
+    res.status(500).json({
+      success: false,
+      message: "Failed to fetch crops"
+    });
+  }
 }
 
 export async function deleteCrop(req, res) {

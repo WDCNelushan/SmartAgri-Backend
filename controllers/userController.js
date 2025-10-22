@@ -1,12 +1,14 @@
 import User from "../models/users.js";
 import Officer from "../models/officers.js";
+import  Order from '../models/order.js';
+import  Crop  from '../models/crops.js';
 import bcrypt from 'bcrypt';
 import crypto from 'crypto'; 
 import jwt from 'jsonwebtoken';
 import dotenv from 'dotenv';
 import mongoose from "mongoose";
 import azureUserBlobService from "../services/azureUserBlobService.js";
-//import { sendApprovalEmail,sendVerificationEmail, sendPasswordResetEmail, sendAccountStatusEmail } from "../services/emailServices.js";
+import { sendApprovalEmail,sendVerificationEmail, sendPasswordResetEmail, sendAccountStatusEmail ,sendDeactivationEmail} from "../services/emailServices.js";
 dotenv.config();
 
 //Create user (farmer,buyer,driver)
@@ -251,14 +253,14 @@ export async function CreateUser(req, res) {
     // Save user to DB
     await newUser.save();
 
-    // // ✅ Send verification email
-    // try {
-    //   await sendVerificationEmail(newUser.email, verificationToken, 'user'); // userType = 'user'
-    // } catch (emailError) {
-    //   //console.error("Failed to send verification email:", emailError.message);
-    //   // Don't fail registration — just log warning
-    //   // User can resend verification later
-    // }
+    // ✅ Send verification email
+    try {
+      await sendVerificationEmail(newUser.email, verificationToken, 'user'); // userType = 'user'
+    } catch (emailError) {
+      console.error("Failed to send verification email:", emailError.message);
+      // Don't fail registration — just log warning
+      // User can resend verification later
+    }
 
     // Re-upload files with actual user ID (organized storage)
     if (req.files) {
@@ -407,7 +409,7 @@ export async function LoginUser(req, res) {
       });
     }
 
-    // // Check if email is verified
+     // Check if email is verified
     // if (!loginUser.emailVerified) {
     //   return res.status(403).json({
     //     success: false,
@@ -421,6 +423,14 @@ export async function LoginUser(req, res) {
       return res.status(400).json({
         success: false,
         message: "Invalid Password"
+      });
+    }
+
+    // Block if account is deactivated
+    if (loginUser.isDeactivated) {
+      return res.status(403).json({
+        success: false,
+        message: "This account has been deactivated"
       });
     }
 
@@ -486,7 +496,6 @@ const generateToken = () => {
   return crypto.randomBytes(32).toString('hex');
 };
 
-// POST /api/auth/forgot-password
 export const forgotPassword = async (req, res) => {
   try {
     const { email } = req.body;
@@ -528,7 +537,7 @@ export const forgotPassword = async (req, res) => {
     await user.save();
 
     // Send branded password reset email using emailService
-  // await sendPasswordResetEmail(normalizedEmail, resetToken);
+   await sendPasswordResetEmail(normalizedEmail, resetToken);
 
     return res.status(200).json({
       success: true,
@@ -810,7 +819,7 @@ export async function updateUserProfile(req, res) {
             numberPlate
         } = req.body;
 
-        // === IMAGE UPLOADS (using azureUserBlobService, similar to CreateUser) ===
+        // IMAGE UPLOADS (using azureUserBlobService, similar to CreateUser) ===
         let profilePicUrl = user.profilePic;
         let farmPicturesUrls = user.farmerDetails?.farmPictures || [];
         let shopPicturesUrls = user.buyerDetails?.shopPictures || [];
@@ -928,12 +937,12 @@ export async function updateUserProfile(req, res) {
         // Profile picture
         if (profilePicUrl) user.profilePic = profilePicUrl;
 
-        // === FARMER: Update Farm Pictures ===
+        // FARMER: Update Farm Pictures
         if (user.role === "farmer" && farmPicturesUrls) {
-            user.farmerDetails.farmPictures = farmPicturesUrls;
+            user.farmerDetails.farmPictures = farmPicturesUrls; 
         }
 
-        // === BUYER: Update Shop Details ===
+        //  BUYER: Update Shop Details
         if (user.role === "buyer") {
             if (shopName) {
                 const shopNameFormat = /^[A-Za-z\s]+$/;
@@ -950,7 +959,7 @@ export async function updateUserProfile(req, res) {
             }
         }
 
-    // === DRIVER: Update Driver Details (single vehicle + availability) ===
+    // DRIVER: Update Driver Details (single vehicle + availability)
     if (user.role === "driver") {
       if (licenseNumber) {
         const licenseFormat = /^B\d{7}$/i;
@@ -1008,7 +1017,7 @@ export async function updateUserProfile(req, res) {
       }
     }
 
-        // === SAVE UPDATED USER ===
+        // SAVE UPDATED USER
         const updatedUser = await user.save();
 
         res.status(200).json({
@@ -1040,60 +1049,60 @@ export async function updateUserProfile(req, res) {
     }
 }
 
-// //verify email
-// export  async function verifyEmail(req, res) {
-//   try {
-//     const { token } = req.query;
+//verify email
+export  async function verifyEmail(req, res) {
+  try {
+    const { token } = req.query;
 
-//     if (!token) {
-//       return res.status(400).json({
-//         success: false,
-//         message: "Verification token is required"
-//       });
-//     }
+    if (!token) {
+      return res.status(400).json({
+        success: false,
+        message: "Verification token is required"
+      });
+    }
 
-//     // Find user by token
-//     let user = await User.findOne({
-//       verificationToken: token,
-//       verificationTokenExpiry: { $gt: Date.now() }
-//     });
+    // Find user by token
+    let user = await User.findOne({
+      verificationToken: token,
+      verificationTokenExpiry: { $gt: Date.now() }
+    });
 
-//     let isOfficer = false;
+    let isOfficer = false;
 
-//     if (!user) {
-//       user = await Officer.findOne({
-//         verificationToken: token,
-//         verificationTokenExpiry: { $gt: Date.now() }
-//       });
-//       isOfficer = true;
-//     }
+    if (!user) {
+      user = await Officer.findOne({
+        verificationToken: token,
+        verificationTokenExpiry: { $gt: Date.now() }
+      });
+      isOfficer = true;
+    }
 
-//     if (!user) {
-//       return res.status(400).json({
-//         success: false,
-//         //message: "Invalid or expired verification link"
-//       });
-//     }
+    if (!user) {
+      return res.status(400).json({
+        success: false,
+        //message: "Invalid or expired verification link"
+      });
+    }
 
-//     // Mark as verified
-//     user.emailVerified = true;
-//     user.verificationToken = undefined;
-//     user.verificationTokenExpiry = undefined;
-//     await user.save();
+    // Mark as verified
+    user.emailVerified = true;
+    user.verificationToken = undefined;
+    user.verificationTokenExpiry = undefined;
+    await user.save();
 
-//     return res.status(200).json({
-//       success: true,
-//       message: "Email verified successfully! You can now log in."
-//     });
+    return res.status(200).json({
+      success: true,
+      message: "Email verified successfully! You can now log in."
+    });
 
-//   } catch (error) {
-//     console.error("Email verification error:", error);
-//     return res.status(500).json({
-//       success: false,
-//       message: "Could not verify email"
-//     });
-//   }
-// };
+  } catch (error) {
+    console.error("Email verification error:", error);
+    return res.status(500).json({
+      success: false,
+      message: "Could not verify email"
+    });
+  }
+};
 
 //Update farmer status
 export async function updateFarmerStatus(req, res) {
@@ -1150,9 +1159,9 @@ export async function updateFarmerStatus(req, res) {
         await farmer.save();
 
         // Send approval email if approved
-        // if (status === 'approved') {
-        //     await sendApprovalEmail(farmer.email, farmer.name);
-        // }
+        if (status === 'approved') {
+            await sendApprovalEmail(farmer.email, farmer.name);
+        }
 
         res.status(200).json({
             success: true,
@@ -1220,12 +1229,11 @@ export async function blockUser(req, res) {
     await user.save();
 
     // Send email notification
-    // try {
-    //   await sendAccountStatusEmail(user.email, 'blocked', user.role);
-    // } catch (emailError) {
-    //   console.warn(`Failed to send block email to ${user.email}:`, emailError.message);
-    //   // Continue execution — don't fail API just because of email
-    // }
+    try {
+      await sendAccountStatusEmail(user.email, 'blocked', user.role);
+    } catch (emailError) {
+      console.warn(`Failed to send block email to ${user.email}:`, emailError.message);
+    }
 
     res.status(200).json({
       success: true,
@@ -1299,12 +1307,12 @@ export async function unblockUser(req, res) {
     targetUser.isBlocked = false;
     await targetUser.save();
 
-    //  // Send email notification
-    // try {
-    //   await sendAccountStatusEmail(targetUser.email, 'unblocked', targetUser.role);
-    // } catch (emailError) {
-    //   console.warn(`Failed to send unblock email to ${targetUser.email}:`, emailError.message);
-    // }
+     // Send email notification
+    try {
+      await sendAccountStatusEmail(targetUser.email, 'unblocked', targetUser.role);
+    } catch (emailError) {
+      console.warn(`Failed to send unblock email to ${targetUser.email}:`, emailError.message);
+    }
 
     return res.status(200).json({
       success: true,
@@ -1320,8 +1328,6 @@ export async function unblockUser(req, res) {
     });
   }
 }
-//I added these two functions for complete my review management. If there are any conflicts, sry......
-//Do not dare to delete.... -_-
 
 // Get all farmers
 export async function getFarmers(req, res) {
@@ -1373,7 +1379,7 @@ export async function getAvailableDrivers(req, res) {
             });
         }
 
-        const drivers = await User.find({ role: 'driver', 'driverDetails.isAvailable': true }).select('-password');
+        const drivers = await User.find({ role: 'driver', 'driverDetails.isAvailable': true , isDeactivated: { $ne: true }}).select('-password');
         res.status(200).json({
             success: true,
             count: drivers.length,
@@ -1423,67 +1429,161 @@ export async function getDrivers(req, res) {
     }
 }
 
-//Delete own accounts for all users
-export async function deleteUser(req, res) {
-    try {
-        const {id} = req.user;
+// Check if farmer has non-delivered orders
+export async function hasNonDeliveredOrders(req, res) {
+  try {
+    const userId = req.user.id;
 
-        //Find in user collection
-        let user = await User.findById(id);
-        let isUser = Boolean(user);
+    // Try to find user in User collection first
+    let user = await User.findById(userId);
+    let isOfficer = false;
 
-        //Find in Officer collection
-        let officer = null;
-        if(!isUser){
-            officer = await Officer.findById(id);
-        }
-
-        //if user not found in both collection
-        if (!isUser && !officer) {
-            return res.status(404).json({
-                success: false,
-                message: "User not found"
-            });
-        }
-
-        //farmer wants to delete their account, need admin approval
-
-        //buyer, driver can delete their account without approval
-        if(isUser && (user.role === "buyer" || user.role === "driver")){
-            user.isBlocked = true;
-            await user.save();
-
-            return res.status(200).json({
-                success: true,
-                message: "Account deleted successfully"
-            });
-        }
-
-        //agri officer and admin can delete their account without approval
-        if(officer){
-            officer.isBlocked = true;
-            await officer.save();
-
-            return res.status(200).json({
-                success: true,
-                message: "Account deleted successfully"
-            });
-        }
-
-    } catch (error) {
-        console.log("Error in deleteOwnAccount:", error);
-        return res.status(500).json({
-            success: false,
-            message: "Failed to delete account",
-            error: error.message
-        });
+    if (!user) {
+      // If not found, check Officer collection
+      user = await Officer.findById(userId);
+      isOfficer = true;
     }
+
+    if (!user) {
+      return res.status(404).json({
+        success: false,
+        message: "User not found"
+      });
+    }
+
+    // Only farmers need order checks
+    if (user.role !== 'farmer') {
+      return res.json({ 
+        success: true, 
+        canDeactivate: true 
+      });
+    }
+
+    // Find all crops by this farmer
+    const crops = await Crop.find({ farmerId: userId }).select('cropID').lean();
+    const cropIds = crops.map(c => c.cropID);
+
+    if (cropIds.length === 0) {
+      return res.json({ 
+        success: true, 
+        canDeactivate: true 
+      });
+    }
+
+    // Check for any order with these crop IDs that is NOT delivered
+    const nonDeliveredOrder = await Order.findOne({
+      'orderedItems.cropId': { $in: cropIds },
+      deliveryStatus: { $ne: 'delivered' }
+    });
+
+    const hasPending = !!nonDeliveredOrder;
+
+    return res.json({
+      success: true,
+      canDeactivate: !hasPending,
+      message: hasPending 
+        ? "Cannot deactivate: You have undelivered orders." 
+        : "You can safely deactivate your account."
+    });
+  } catch (error) {
+    console.error("Error checking non-delivered orders:", error);
+    return res.status(500).json({
+      success: false,
+      message: "Could not verify order status"
+    });
+  }
+}
+
+// Deactivate own account
+export async function deactivateAccount(req, res) {
+  try {
+    const userId = req.user.id;
+
+    // Try to find user in both collections
+    let user = await User.findById(userId);
+    let isOfficer = false;
+    let UserModel = User;
+
+    if (!user) {
+      user = await Officer.findById(userId);
+      isOfficer = true;
+      UserModel = Officer;
+    }
+
+    if (!user) {
+      return res.status(404).json({
+        success: false,
+        message: "User not found"
+      });
+    }
+
+    if (user.role === 'admin') {
+      // Count active (non-deactivated) admins in the Officer collection
+      const activeAdminCount = await Officer.countDocuments({
+        role: 'admin',
+        isDeactivated: { $ne: true } // or { $in: [null, false] } if field may be missing
+      });
+
+      // If this admin is the only active one, prevent deactivation
+      if (activeAdminCount <= 1) {
+        return res.status(403).json({
+          success: false,
+          message: "Cannot deactivate your account: You are the only active admin. At least one admin must remain active."
+        });
+      }
+    }
+
+    // For farmers: check if ALL orders are delivered
+    if (user.role === 'farmer') {
+      // Get all crop IDs associated with this farmer
+      const crops = await Crop.find({ farmerId: userId }).select('cropID').lean();
+      const cropIds = crops.map(c => c.cropID);
+
+      if (cropIds.length > 0) {
+        const nonDeliveredOrder = await Order.findOne({
+          'orderedItems.cropId': { $in: cropIds },
+          deliveryStatus: { $ne: 'delivered' }
+        });
+
+        if (nonDeliveredOrder) {
+          return res.status(400).json({
+            success: false,
+            message: `Cannot deactivate: One or more orders are still being delivered.`
+          });
+        }
+      }
+    }
+
+    // Mark as deactivated
+    user.isDeactivated = true;
+    user.deactivatedAt = new Date();
+    await user.save();
+
+    // Send Deactivation Confirmation Email using centralized service
+    try {
+      await sendDeactivationEmail(user.email, user.name, user.role);
+    } catch (emailError) {
+      console.warn("Failed to send deactivation email:", emailError.message);
+      // Don't fail the request if email fails
+    }
+
+    return res.json({
+      success: true,
+      message: "Your account has been deactivated successfully."
+    });
+  } catch (error) {
+    console.error("Deactivation error:", error);
+    return res.status(500).json({
+      success: false,
+      message: "Failed to deactivate account"
+    });
+  }
 }
 
 export async function getBlockedUsers(req, res) {
   try {
-    const users = await User.find({ isBlocked: true }).select('-password');
-    const officers = await Officer.find({ isBlocked: true }).select('-password');
+    const users = await User.find({ isBlocked: true, isDeactivated: { $ne: true } }).select('-password');
+    const officers = await Officer.find({ isBlocked: true, isDeactivated: { $ne: true } }).select('-password');
 
     res.json({ success: true, users, officers });
   } catch (error) {
@@ -1506,7 +1606,9 @@ export async function getApprovedFarmersForBuyers(req, res) {
         // Find all farmers with status 'approved'
         const farmers = await User.find({
             role: "farmer",
-            "farmerDetails.status": "approved"
+            "farmerDetails.status": "approved",
+             isDeactivated: { $ne: true },
+             isBlocked: { $ne: true }
         }).select("-password");
 
         return res.status(200).json({
@@ -1538,7 +1640,9 @@ export async function getAvailableDriversForBuyers(req, res) {
         // Find all drivers with isAvailable true
         const drivers = await User.find({
             role: "driver",
-            "driverDetails.isAvailable": true
+            "driverDetails.isAvailable": true,
+            isDeactivated: { $ne: true },
+            isBlocked: { $ne: true }
         }).select("-password");
 
         return res.status(200).json({
@@ -1641,7 +1745,5 @@ export async function changePassword(req, res) {
     });
   }
 }
-//Approve farmer account deletion
 
-//Deactivate inactive user accounts by admin (last 2 years )
 
